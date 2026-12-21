@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" width="560" height="400" role="img" aria-label="Multi-location route planning and distance validation illustration">
+  <defs>
+    <linearGradient id="bgSky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#ccfbf1"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f4c81"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Map Card Background -->
+  <rect x="20" y="20" width="520" height="360" rx="24" fill="url(#bgSky)" stroke="#bae6fd" stroke-width="2"/>
+
+  <!-- Subtle Map Grid Lines -->
+  <path d="M60 95 H500 M60 175 H500 M60 255 H500 M140 50 V340 M280 50 V340 M420 50 V340" stroke="#ffffff" stroke-width="1.5" opacity="0.65"/>
+
+  <!-- Route Path Connecting Multiple Locations -->
+  <path d="M105 275 C155 260, 175 160, 235 165 C295 170, 305 105, 365 110 C425 115, 435 190, 465 208" fill="none" stroke="#0f4c81" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 8"/>
+
+  <!-- Start Location Marker -->
+  <circle cx="105" cy="275" r="14" fill="#0f4c81" stroke="#ffffff" stroke-width="4"/>
+  <rect x="44" y="300" width="108" height="32" rx="8" fill="#ffffff"/>
+  <text x="98" y="320" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f4c81" text-anchor="middle">Start Location</text>
+
+  <!-- Place 1: Tourist Spot -->
+  <path d="M235 125 C220 125 208 137 208 152 C208 171 235 194 235 194 C235 194 262 171 262 152 C262 137 250 125 235 125 Z" fill="#0d9488" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="235" cy="151" r="7" fill="#ffffff"/>
+  <rect x="178" y="88" width="114" height="28" rx="8" fill="#ffffff"/>
+  <text x="235" y="106" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#0f4c81" text-anchor="middle">1. Tourist Place</text>
+
+  <!-- Place 2: Religious Site -->
+  <path d="M365 70 C350 70 338 82 338 97 C338 116 365 139 365 139 C365 139 392 116 392 97 C392 82 380 70 365 70 Z" fill="#0f4c81" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="365" cy="96" r="7" fill="#99f6e4"/>
+  <rect x="304" y="36" width="122" height="28" rx="8" fill="#ffffff"/>
+  <text x="365" y="54" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#0f4c81" text-anchor="middle">2. Religious Site</text>
+
+  <!-- Place 3: Heritage Point -->
+  <path d="M465 168 C450 168 438 180 438 195 C438 214 465 237 465 237 C465 237 492 214 492 195 C492 180 480 168 465 168 Z" fill="#0d9488" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="465" cy="194" r="7" fill="#ffffff"/>
+  <rect x="400" y="246" width="122" height="28" rx="8" fill="#ffffff"/>
+  <text x="461" y="264" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#0f4c81" text-anchor="middle">3. Heritage Spot</text>
+
+  <!-- Distance Validation Status Card -->
+  <rect x="166" y="294" width="232" height="66" rx="14" fill="url(#cardGrad)"/>
+  <circle cx="194" cy="327" r="14" fill="#99f6e4"/>
+  <path d="M188 327 L192 331 L201 322" fill="none" stroke="#0f4c81" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="216" y="321" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">Distance Validated</text>
+  <text x="216" y="341" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#ccfbf1">Within Admin Limit • Order Ready</text>
+</svg>

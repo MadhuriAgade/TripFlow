@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" role="img" aria-label="Religious Places Illustration">
+  <defs>
+    <linearGradient id="skyR" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ccfbf1"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="200" rx="16" fill="url(#skyR)"/>
+  <!-- Temple / Shrine Inspired Geometric Architecture -->
+  <rect x="110" y="152" width="140" height="24" rx="4" fill="#0f4c81"/>
+  <rect x="128" y="106" width="104" height="46" fill="#1e6091"/>
+  <rect x="148" y="122" width="22" height="30" rx="11" fill="#ffffff"/>
+  <rect x="190" y="122" width="22" height="30" rx="11" fill="#ffffff"/>
+  <polygon points="122,106 180,58 238,106" fill="#0d9488"/>
+  <polygon points="154,68 180,40 206,68" fill="#0f4c81"/>
+  <line x1="180" y1="26" x2="180" y2="42" stroke="#0f4c81" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="180" cy="24" r="5" fill="#0d9488"/>
+</svg>

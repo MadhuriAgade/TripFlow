@@ -1,0 +1,15 @@
+{
+  "max_distance_km": 500,
+  "recommended_trip": {
+    "id": "manache-5-ganpati",
+    "title": "Manache 5 Ganpati Darshan",
+    "subtitle": "Traditional Pune pilgrimage covering the five revered Manache Ganpati temples in order.",
+    "place_names": [
+      "Kasba Ganpati",
+      "Tambdi Jogeshwari Ganpati",
+      "Guruji Talim Ganpati",
+      "Tulshibaug Ganpati",
+      "Kesariwada Ganpati"
+    ]
+  }
+}

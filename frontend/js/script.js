@@ -1,0 +1,1968 @@
+/* =========================================================
+   TripFlow Frontend Form Validation & Controls
+   Client-side validation demonstration only (no backend connected)
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   Helper Functions for Field & Form Messages
+   --------------------------------------------------------- */
+function showFieldError(inputElement, errorElement, message) {
+  inputElement.classList.remove("input-success");
+  inputElement.classList.add("input-error");
+  errorElement.textContent = message;
+}
+
+function clearFieldError(inputElement, errorElement, markSuccess) {
+  inputElement.classList.remove("input-error");
+  if (markSuccess) {
+    inputElement.classList.add("input-success");
+  } else {
+    inputElement.classList.remove("input-success");
+  }
+  errorElement.textContent = "";
+}
+
+function showFormStatus(statusElement, type, message) {
+  statusElement.className = "form-status";
+  if (type === "error") {
+    statusElement.classList.add("status-error");
+  } else if (type === "success") {
+    statusElement.classList.add("status-success");
+  }
+  statusElement.textContent = message;
+}
+
+function clearFormStatus(statusElement) {
+  statusElement.className = "form-status";
+  statusElement.textContent = "";
+}
+
+// Validates a 10-digit numeric phone number
+function isValidPhone(phoneValue) {
+  const phonePattern = /^[0-9]{10}$/;
+  return phonePattern.test(phoneValue);
+}
+
+// Attaches Show/Hide toggle behavior to a password input and button
+function setupPasswordToggle(inputElement, toggleButton, showLabel, hideLabel) {
+  if (!inputElement || !toggleButton) {
+    return;
+  }
+
+  toggleButton.addEventListener("click", function () {
+    const isPasswordHidden = inputElement.type === "password";
+    inputElement.type = isPasswordHidden ? "text" : "password";
+    toggleButton.textContent = isPasswordHidden ? "Hide" : "Show";
+    toggleButton.setAttribute("aria-pressed", String(isPasswordHidden));
+    toggleButton.setAttribute(
+      "aria-label",
+      isPasswordHidden ? hideLabel : showLabel
+    );
+  });
+}
+
+/* ---------------------------------------------------------
+   Login Page Validation & Show/Hide Password
+   --------------------------------------------------------- */
+const loginForm = document.getElementById("loginForm");
+
+if (loginForm) {
+  const phoneInput = document.getElementById("loginPhone");
+  const passwordInput = document.getElementById("loginPassword");
+  const togglePasswordBtn = document.getElementById("toggleLoginPassword");
+  const phoneError = document.getElementById("loginPhoneError");
+  const passwordError = document.getElementById("loginPasswordError");
+  const loginStatus = document.getElementById("loginStatus");
+
+  setupPasswordToggle(
+    passwordInput,
+    togglePasswordBtn,
+    "Show password",
+    "Hide password"
+  );
+
+  // Clear field errors as the user edits input
+  phoneInput.addEventListener("input", function () {
+    clearFieldError(phoneInput, phoneError, false);
+    clearFormStatus(loginStatus);
+  });
+
+  passwordInput.addEventListener("input", function () {
+    clearFieldError(passwordInput, passwordError, false);
+    clearFormStatus(loginStatus);
+  });
+
+  // Validate form on submit and authenticate via FastAPI backend
+  loginForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    clearFormStatus(loginStatus);
+
+    const phoneValue = phoneInput.value.trim();
+    const passwordValue = passwordInput.value;
+    const selectedTypeInput = loginForm.querySelector(
+      'input[name="accountType"]:checked'
+    );
+    const accountType = selectedTypeInput ? selectedTypeInput.value : "user";
+    let isValid = true;
+
+    // 1. Validate Phone Number
+    if (phoneValue === "") {
+      showFieldError(phoneInput, phoneError, "Phone number is required.");
+      isValid = false;
+    } else if (!isValidPhone(phoneValue)) {
+      showFieldError(
+        phoneInput,
+        phoneError,
+        "Please enter a valid 10-digit phone number."
+      );
+      isValid = false;
+    } else {
+      clearFieldError(phoneInput, phoneError, true);
+    }
+
+    // 2. Validate Password
+    if (passwordValue.trim() === "") {
+      showFieldError(passwordInput, passwordError, "Password is required.");
+      isValid = false;
+    } else {
+      clearFieldError(passwordInput, passwordError, true);
+    }
+
+    if (!isValid) {
+      showFormStatus(
+        loginStatus,
+        "error",
+        "Please fix the highlighted errors before continuing."
+      );
+      return;
+    }
+
+    const submitBtn = loginForm.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Logging in...";
+    }
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          phone: phoneValue,
+          password: passwordValue,
+          account_type: accountType,
+        }),
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        showFormStatus(
+          loginStatus,
+          "error",
+          "Backend server is unavailable. Start the FastAPI server to log in."
+        );
+        return;
+      }
+
+      const data = await response.json();
+      if (!response.ok) {
+        showFormStatus(
+          loginStatus,
+          "error",
+          data.detail || "Invalid phone number or password."
+        );
+        return;
+      }
+
+      showFormStatus(
+        loginStatus,
+        "success",
+        data.message || "Login successful. Redirecting..."
+      );
+      const targetPage =
+        data.redirect_url ||
+        (accountType === "admin" ? "admin.html" : "planner.html");
+      window.location.href = targetPage;
+    } catch (error) {
+      showFormStatus(
+        loginStatus,
+        "error",
+        "Unable to connect to the backend server. Please make sure FastAPI is running."
+      );
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Login";
+      }
+    }
+  });
+}
+
+/* ---------------------------------------------------------
+   Registration Page Validation & Show/Hide Passwords
+   --------------------------------------------------------- */
+const registerForm = document.getElementById("registerForm");
+
+if (registerForm) {
+  const nameInput = document.getElementById("registerName");
+  const phoneInput = document.getElementById("registerPhone");
+  const passwordInput = document.getElementById("registerPassword");
+  const confirmPasswordInput = document.getElementById("registerConfirmPassword");
+  const togglePasswordBtn = document.getElementById("toggleRegisterPassword");
+  const toggleConfirmPasswordBtn = document.getElementById(
+    "toggleRegisterConfirmPassword"
+  );
+
+  const nameError = document.getElementById("registerNameError");
+  const phoneError = document.getElementById("registerPhoneError");
+  const passwordError = document.getElementById("registerPasswordError");
+  const confirmPasswordError = document.getElementById(
+    "registerConfirmPasswordError"
+  );
+  const registerStatus = document.getElementById("registerStatus");
+
+  setupPasswordToggle(
+    passwordInput,
+    togglePasswordBtn,
+    "Show password",
+    "Hide password"
+  );
+  setupPasswordToggle(
+    confirmPasswordInput,
+    toggleConfirmPasswordBtn,
+    "Show confirm password",
+    "Hide confirm password"
+  );
+
+  // Clear field errors as the user edits inputs
+  const registerFields = [
+    { input: nameInput, error: nameError },
+    { input: phoneInput, error: phoneError },
+    { input: passwordInput, error: passwordError },
+    { input: confirmPasswordInput, error: confirmPasswordError },
+  ];
+
+  registerFields.forEach(function (field) {
+    field.input.addEventListener("input", function () {
+      clearFieldError(field.input, field.error, false);
+      if (field.input === passwordInput) {
+        clearFieldError(confirmPasswordInput, confirmPasswordError, false);
+      }
+      clearFormStatus(registerStatus);
+    });
+  });
+
+  // Validate registration form on submit and register via FastAPI backend
+  registerForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    clearFormStatus(registerStatus);
+
+    const nameValue = nameInput.value.trim();
+    const phoneValue = phoneInput.value.trim();
+    const passwordValue = passwordInput.value;
+    const confirmPasswordValue = confirmPasswordInput.value;
+    let isValid = true;
+
+    // 1. Validate Full Name
+    if (nameValue === "") {
+      showFieldError(nameInput, nameError, "Full name is required.");
+      isValid = false;
+    } else if (nameValue.length < 2) {
+      showFieldError(
+        nameInput,
+        nameError,
+        "Full name must be at least 2 characters."
+      );
+      isValid = false;
+    } else {
+      clearFieldError(nameInput, nameError, true);
+    }
+
+    // 2. Validate Phone Number
+    if (phoneValue === "") {
+      showFieldError(phoneInput, phoneError, "Phone number is required.");
+      isValid = false;
+    } else if (!isValidPhone(phoneValue)) {
+      showFieldError(
+        phoneInput,
+        phoneError,
+        "Please enter a valid 10-digit phone number."
+      );
+      isValid = false;
+    } else {
+      clearFieldError(phoneInput, phoneError, true);
+    }
+
+    // 3. Validate Password
+    if (passwordValue.trim() === "") {
+      showFieldError(passwordInput, passwordError, "Password is required.");
+      isValid = false;
+    } else if (passwordValue.length < 6) {
+      showFieldError(
+        passwordInput,
+        passwordError,
+        "Password must be at least 6 characters long."
+      );
+      isValid = false;
+    } else {
+      clearFieldError(passwordInput, passwordError, true);
+    }
+
+    // 4. Validate Confirm Password
+    if (confirmPasswordValue.trim() === "") {
+      showFieldError(
+        confirmPasswordInput,
+        confirmPasswordError,
+        "Please confirm your password."
+      );
+      isValid = false;
+    } else if (confirmPasswordValue !== passwordValue) {
+      showFieldError(
+        confirmPasswordInput,
+        confirmPasswordError,
+        "Passwords do not match."
+      );
+      isValid = false;
+    } else {
+      clearFieldError(confirmPasswordInput, confirmPasswordError, true);
+    }
+
+    if (!isValid) {
+      showFormStatus(
+        registerStatus,
+        "error",
+        "Please fix the highlighted errors before continuing."
+      );
+      return;
+    }
+
+    const submitBtn = registerForm.querySelector('button[type="submit"]');
+    let isRedirecting = false;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Creating Account...";
+    }
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          name: nameValue,
+          phone: phoneValue,
+          password: passwordValue,
+          confirm_password: confirmPasswordValue,
+        }),
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        showFormStatus(
+          registerStatus,
+          "error",
+          "Backend server is unavailable. Start the FastAPI server to create an account."
+        );
+        return;
+      }
+
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 409) {
+          showFieldError(
+            phoneInput,
+            phoneError,
+            data.detail || "This phone number is already registered."
+          );
+        }
+        showFormStatus(
+          registerStatus,
+          "error",
+          data.detail || "Registration failed. Please check your details."
+        );
+        return;
+      }
+
+      isRedirecting = true;
+      showFormStatus(
+        registerStatus,
+        "success",
+        (data.message || "Registration successful.") + " Redirecting to login..."
+      );
+      registerForm.reset();
+      registerFields.forEach(function (field) {
+        clearFieldError(field.input, field.error, false);
+      });
+      setTimeout(function () {
+        window.location.href = "login.html";
+      }, 1000);
+    } catch (error) {
+      showFormStatus(
+        registerStatus,
+        "error",
+        "Unable to connect to the backend server. Please make sure FastAPI is running."
+      );
+    } finally {
+      if (!isRedirecting && submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Create Account";
+      }
+    }
+  });
+}
+
+/* ---------------------------------------------------------
+   Shared Destination Catalogue & Selection Persistence
+   Used by both explore.html and planner.html
+   --------------------------------------------------------- */
+const SELECTED_PLACES_STORAGE_KEY = "tripflow_selected_place_ids";
+
+// Mirrors backend/settings.json recommended_trip (configurable later via Admin)
+const DEFAULT_RECOMMENDED_TRIP = {
+  id: "manache-5-ganpati",
+  title: "Manache 5 Ganpati Darshan",
+  subtitle:
+    "Traditional Pune pilgrimage covering the five revered Manache Ganpati temples in order.",
+  placeNames: [
+    "Kasba Ganpati",
+    "Tambdi Jogeshwari Ganpati",
+    "Guruji Talim Ganpati",
+    "Tulshibaug Ganpati",
+    "Kesariwada Ganpati",
+  ],
+};
+
+// Unified destination catalogue matching database/seed_places.sql (PLACE entity)
+const TRIPFLOW_CATALOG = [
+  // A. Manache 5 Ganpati, Pune (Traditional Order 1-5)
+  {
+    id: "kasba-ganpati",
+    name: "Kasba Ganpati",
+    category: "Religious",
+    city: "Pune",
+    address: "159, Kasba Peth, Pune, Maharashtra 411011, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Kasba Ganpati, Pune",
+    description:
+      "First among Pune's revered Manache 5 Ganpati temples and the Gramdaivat (presiding deity) of Pune.",
+    lat: 18.5196,
+    lng: 73.8568,
+  },
+  {
+    id: "tambdi-jogeshwari-ganpati",
+    name: "Tambdi Jogeshwari Ganpati",
+    category: "Religious",
+    city: "Pune",
+    address: "33, Budhwar Peth, Pune, Maharashtra 411002, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Tambdi Jogeshwari Ganpati, Pune",
+    description:
+      "Second of the Manache 5 Ganpati temples in Pune, located near the historic Tambdi Jogeshwari shrine.",
+    lat: 18.5174,
+    lng: 73.8565,
+  },
+  {
+    id: "guruji-talim-ganpati",
+    name: "Guruji Talim Ganpati",
+    category: "Religious",
+    city: "Pune",
+    address: "Laxmi Road, Tulshibaug, Budhwar Peth, Pune, Maharashtra 411002, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Guruji Talim Ganpati, Pune",
+    description:
+      "Third of Pune's Manache 5 Ganpati temples, famous as a historic symbol of community unity.",
+    lat: 18.5159,
+    lng: 73.8577,
+  },
+  {
+    id: "tulshibaug-ganpati",
+    name: "Tulshibaug Ganpati",
+    category: "Religious",
+    city: "Pune",
+    address: "Tulshibaug Market, Budhwar Peth, Pune, Maharashtra 411002, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Tulshibaug Ganpati, Pune",
+    description:
+      "Fourth of the Manache 5 Ganpati temples, situated in the bustling heart of Pune's Tulshibaug market.",
+    lat: 18.5143,
+    lng: 73.8572,
+  },
+  {
+    id: "kesariwada-ganpati",
+    name: "Kesariwada Ganpati",
+    category: "Religious",
+    city: "Pune",
+    address: "568, Narayan Peth, Kelkar Road, Pune, Maharashtra 411030, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Kesariwada Ganpati, Pune",
+    description:
+      "Fifth of Pune's Manache 5 Ganpati temples, historically hosted at Lokmanya Tilak's Kesariwada.",
+    lat: 18.5149,
+    lng: 73.8492,
+  },
+
+  // B. Other Popular Pune Destinations
+  {
+    id: "dagdusheth-ganpati",
+    name: "Shrimant Dagdusheth Halwai Ganpati",
+    category: "Religious",
+    city: "Pune",
+    address: "250, Chhatrapati Shivaji Maharaj Road, Budhwar Peth, Pune, Maharashtra 411002, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Shrimant Dagdusheth Halwai Ganpati, Pune",
+    description:
+      "Iconic Lord Ganesha temple in central Pune visited by devotees throughout the year.",
+    lat: 18.5165,
+    lng: 73.856,
+  },
+  {
+    id: "shaniwar-wada",
+    name: "Shaniwar Wada",
+    category: "Tourist",
+    city: "Pune",
+    address: "Shaniwar Peth, Pune, Maharashtra 411030, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Shaniwar Wada, Pune",
+    description:
+      "Historic 18th-century fortification and former seat of the Peshwas in the center of Pune.",
+    lat: 18.5195,
+    lng: 73.8553,
+  },
+  {
+    id: "aga-khan-palace",
+    name: "Aga Khan Palace",
+    category: "Tourist",
+    city: "Pune",
+    address: "Nagar Road, Kalyani Nagar, Pune, Maharashtra 411006, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Aga Khan Palace, Pune",
+    description:
+      "Heritage palace and national memorial surrounded by landscaped gardens in Pune.",
+    lat: 18.5525,
+    lng: 73.9015,
+  },
+  {
+    id: "sinhagad-fort",
+    name: "Sinhagad Fort",
+    category: "Tourist",
+    city: "Pune",
+    address: "Sinhagad Ghat Road, Thoptewadi, Pune, Maharashtra 411025, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Sinhagad Fort, Pune",
+    description:
+      "Renowned Sahyadri hill fortress southwest of Pune offering panoramic views and Maratha heritage.",
+    lat: 18.3663,
+    lng: 73.7559,
+  },
+  {
+    id: "saras-baug",
+    name: "Saras Baug",
+    category: "Tourist",
+    city: "Pune",
+    address: "2170, Sadashiv Peth, Pune, Maharashtra 411030, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Saras Baug, Pune",
+    description:
+      "Popular city garden landmark in Pune built around a scenic lake and Talyatla Ganpati temple.",
+    lat: 18.5011,
+    lng: 73.853,
+  },
+  {
+    id: "parvati-hill",
+    name: "Parvati Hill",
+    category: "Tourist",
+    city: "Pune",
+    address: "Parvati Paytha, Pune, Maharashtra 411009, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Parvati Hill, Pune",
+    description:
+      "Scenic hilltop viewpoint in Pune featuring historic Peshwa-era temples and a museum.",
+    lat: 18.4979,
+    lng: 73.8469,
+  },
+  {
+    id: "chaturshringi-temple",
+    name: "Chaturshringi Temple",
+    category: "Religious",
+    city: "Pune",
+    address: "Senapati Bapat Road, Gokhalenagar, Pune, Maharashtra 411016, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Chaturshringi Temple, Pune",
+    description:
+      "Revered hillside Hindu temple on Senapati Bapat Road overlooking Pune.",
+    lat: 18.5326,
+    lng: 73.8295,
+  },
+  {
+    id: "pataleshwar-cave-temple",
+    name: "Pataleshwar Cave Temple",
+    category: "Religious",
+    city: "Pune",
+    address: "Jangali Maharaj Road, Shivajinagar, Pune, Maharashtra 411005, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Pataleshwar Cave Temple, Pune",
+    description:
+      "Ancient 8th-century rock-cut Lord Shiva cave temple located in Shivajinagar, Pune.",
+    lat: 18.527,
+    lng: 73.8448,
+  },
+
+  // C. Other Maharashtra Destinations (preserving existing IDs & homepage links)
+  {
+    id: "shirdi-temple",
+    name: "Shirdi Sai Baba Temple",
+    category: "Religious",
+    city: "Ahilyanagar",
+    address: "Shirdi, Ahilyanagar, Maharashtra 423109, India",
+    image: "assets/images/shirdi-temple.jpg",
+    alt: "Golden spire and stone walls of Sri Sai Baba Temple in Shirdi, Maharashtra",
+    description:
+      "Revered spiritual destination in Maharashtra visited by pilgrims planning multi-stop regional journeys.",
+    lat: 19.7645,
+    lng: 74.4762,
+  },
+  {
+    id: "trimbakeshwar-temple",
+    name: "Trimbakeshwar Temple",
+    category: "Religious",
+    city: "Nashik",
+    address: "Trimbak, Nashik, Maharashtra 422212, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Trimbakeshwar Temple, Nashik",
+    description:
+      "Ancient Jyotirlinga temple located near the origin of the Godavari river.",
+    lat: 19.9322,
+    lng: 73.5308,
+  },
+  {
+    id: "ajanta-caves",
+    name: "Ajanta Caves",
+    category: "Tourist",
+    city: "Chhatrapati Sambhajinagar",
+    address: "Ajanta, Chhatrapati Sambhajinagar, Maharashtra 431117, India",
+    image: "assets/images/ajanta-caves.jpg",
+    alt: "Rock-cut Buddhist caves carved into the cliff at Ajanta Caves, Maharashtra",
+    description:
+      "Ancient rock-cut Buddhist cave monuments in Maharashtra, famous for centuries-old carvings and murals.",
+    lat: 20.5519,
+    lng: 75.7033,
+  },
+  {
+    id: "ellora-caves",
+    name: "Ellora Caves",
+    category: "Tourist",
+    city: "Chhatrapati Sambhajinagar",
+    address: "Ellora, Chhatrapati Sambhajinagar, Maharashtra 431102, India",
+    image: "assets/images/ellora-caves.jpg",
+    alt: "Intricate stone frieze carvings at Cave 16 Kailasa Temple in Ellora Caves, Maharashtra",
+    description:
+      "UNESCO World Heritage rock-cut temple complex celebrated for the monolithic Kailasa Temple architecture.",
+    lat: 20.0268,
+    lng: 75.1771,
+  },
+  {
+    id: "mahabaleshwar",
+    name: "Mahabaleshwar",
+    category: "Tourist",
+    city: "Satara",
+    address: "Mahabaleshwar, Satara, Maharashtra 412806, India",
+    image: "assets/images/mahabaleshwar.jpg",
+    alt: "Scenic valley and hills of Mahabaleshwar in the Western Ghats, Maharashtra",
+    description:
+      "Scenic hill station in the Western Ghats known for panoramic valley viewpoints and accessible sightseeing points.",
+    lat: 17.9307,
+    lng: 73.6477,
+  },
+  {
+    id: "lonavala",
+    name: "Lonavala",
+    category: "Tourist",
+    city: "Lonavala",
+    address: "Lonavala, Maharashtra 410401, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Lonavala, Maharashtra",
+    description:
+      "Popular Sahyadri hill station between Pune and Mumbai known for waterfalls, valleys, and viewpoints.",
+    lat: 18.7557,
+    lng: 73.4091,
+  },
+  {
+    id: "raigad-fort",
+    name: "Raigad Fort",
+    category: "Tourist",
+    city: "Raigad",
+    address: "Raigad, Mahad, Maharashtra 402305, India",
+    image: "assets/images/hero-raigad-fort.jpg",
+    alt: "Nagarkhana gateway at Raigad Fort in Maharashtra",
+    description:
+      "Historic hill fort in the Sahyadri range, once the capital of the Maratha Empire.",
+    lat: 18.2347,
+    lng: 73.4464,
+  },
+  {
+    id: "pandharpur-temple",
+    name: "Pandharpur Vitthal Temple",
+    category: "Religious",
+    city: "Solapur",
+    address: "Pandharpur, Solapur, Maharashtra 413304, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Pandharpur Vitthal Temple",
+    description:
+      "Major spiritual pilgrimage center dedicated to Lord Vitthal on the Bhima river.",
+    lat: 17.6795,
+    lng: 75.3316,
+  },
+  {
+    id: "gateway-of-india",
+    name: "Gateway of India",
+    category: "Tourist",
+    city: "Mumbai",
+    address: "Apollo Bandar, Colaba, Mumbai, Maharashtra 400001, India",
+    image: "assets/images/gateway-of-india.jpg",
+    alt: "Gateway of India monument in Mumbai, Maharashtra",
+    description:
+      "Iconic waterfront arch monument overlooking the Arabian Sea in South Mumbai.",
+    lat: 18.922,
+    lng: 72.8347,
+  },
+  {
+    id: "bhimashankar-temple",
+    name: "Bhimashankar Temple",
+    category: "Religious",
+    city: "Khed",
+    address: "Bhimashankar, Khed, Maharashtra 410509, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Bhimashankar Temple",
+    description:
+      "Sacred Jyotirlinga shrine surrounded by the forested hills of the Sahyadri range.",
+    lat: 19.0721,
+    lng: 73.5356,
+  },
+  {
+    id: "siddhivinayak-temple",
+    name: "Siddhivinayak Temple",
+    category: "Religious",
+    city: "Mumbai",
+    address: "Prabhadevi, Mumbai, Maharashtra 400028, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Siddhivinayak Temple, Mumbai",
+    description:
+      "Prominent Lord Ganesha temple in Mumbai visited by devotees year-round.",
+    lat: 19.0169,
+    lng: 72.8304,
+  },
+
+  // D. All-India Destinations (Starter Catalogue)
+  {
+    id: "taj-mahal",
+    name: "Taj Mahal",
+    category: "Tourist",
+    city: "Agra, Uttar Pradesh",
+    address: "Dharmapuri, Forest Colony, Tajganj, Agra, Uttar Pradesh 282001, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Taj Mahal, Agra",
+    description:
+      "UNESCO World Heritage ivory-white marble mausoleum on the Yamuna river in Agra.",
+    lat: 27.1751,
+    lng: 78.0421,
+  },
+  {
+    id: "golden-temple",
+    name: "Golden Temple",
+    category: "Religious",
+    city: "Amritsar, Punjab",
+    address: "Atta Mandi, Katra Ahluwalia, Amritsar, Punjab 143006, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Golden Temple, Amritsar",
+    description:
+      "Sri Harmandir Sahib in Amritsar, the holiest spiritual gurdwara of Sikhism.",
+    lat: 31.62,
+    lng: 74.8765,
+  },
+  {
+    id: "kashi-vishwanath-temple",
+    name: "Kashi Vishwanath Temple",
+    category: "Religious",
+    city: "Varanasi, Uttar Pradesh",
+    address: "Lahori Tola, Varanasi, Uttar Pradesh 221001, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Kashi Vishwanath Temple, Varanasi",
+    description:
+      "Famous Jyotirlinga temple dedicated to Lord Shiva on the western bank of the Ganga.",
+    lat: 25.3109,
+    lng: 83.0107,
+  },
+  {
+    id: "hawa-mahal",
+    name: "Hawa Mahal",
+    category: "Tourist",
+    city: "Jaipur, Rajasthan",
+    address: "Hawa Mahal Rd, Badi Choupad, Jaipur, Rajasthan 302002, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Hawa Mahal, Jaipur",
+    description:
+      "Iconic pink sandstone palace in Jaipur celebrated for its intricate lattice windows.",
+    lat: 26.9239,
+    lng: 75.8267,
+  },
+  {
+    id: "tirupati-balaji-temple",
+    name: "Tirupati Balaji Temple",
+    category: "Religious",
+    city: "Tirupati, Andhra Pradesh",
+    address: "Tirumala, Tirupati, Andhra Pradesh 517504, India",
+    image: "assets/images/religious-destinations.svg",
+    alt: "Religious shrine illustration for Tirupati Balaji Temple",
+    description:
+      "Sri Venkateswara Swami Temple atop the Tirumala hills, one of India's major pilgrimage sites.",
+    lat: 13.6833,
+    lng: 79.3472,
+  },
+  {
+    id: "mysore-palace",
+    name: "Mysore Palace",
+    category: "Tourist",
+    city: "Mysuru, Karnataka",
+    address: "Sayyaji Rao Rd, Agrahara, Mysuru, Karnataka 570001, India",
+    image: "assets/images/tourist-destinations.svg",
+    alt: "Tourist landmark illustration for Mysore Palace, Mysuru",
+    description:
+      "Grand royal palace in Mysuru famous for its Indo-Saracenic architecture and heritage halls.",
+    lat: 12.3052,
+    lng: 76.6552,
+  },
+];
+
+function getRecommendedTripPlaces(recommendedConfig) {
+  return recommendedConfig.placeNames
+    .map(function (name) {
+      return TRIPFLOW_CATALOG.find(function (place) {
+        return place.name.toLowerCase() === name.toLowerCase();
+      });
+    })
+    .filter(Boolean);
+}
+
+function getDestinationRegion(place, recommendedConfig) {
+  const isRecommended = recommendedConfig.placeNames.some(function (name) {
+    return name.toLowerCase() === place.name.toLowerCase();
+  });
+  if (isRecommended) {
+    return "recommended";
+  }
+
+  const addr = place.address.toLowerCase();
+  if (addr.indexOf(", pune,") !== -1 || addr.indexOf("pune, maharashtra") !== -1) {
+    return "pune";
+  }
+  if (addr.indexOf("maharashtra") !== -1) {
+    return "maharashtra";
+  }
+  return "india";
+}
+
+function loadStoredSelectedPlaceIds() {
+  try {
+    const raw = window.sessionStorage.getItem(SELECTED_PLACES_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const uniqueValid = [];
+    parsed.forEach(function (id) {
+      const exists = TRIPFLOW_CATALOG.some(function (place) {
+        return place.id === id;
+      });
+      if (exists && uniqueValid.indexOf(id) === -1) {
+        uniqueValid.push(id);
+      }
+    });
+    return uniqueValid;
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveStoredSelectedPlaceIds(ids) {
+  try {
+    window.sessionStorage.setItem(
+      SELECTED_PLACES_STORAGE_KEY,
+      JSON.stringify(ids)
+    );
+  } catch (error) {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+/* ---------------------------------------------------------
+   User Trip Planner Page (planner.html)
+   Supports Google Maps API when configured, with transparent
+   demonstration distance estimates when no API key is present.
+   --------------------------------------------------------- */
+const destinationCatalogEl = document.getElementById("destinationCatalog");
+
+if (destinationCatalogEl) {
+  const DEFAULT_ADMIN_MAX_DISTANCE_KM = 500;
+  const ADMIN_LIMIT_STORAGE_KEY = "tripflow_admin_max_distance_km";
+  const TRIPFLOW_DESTINATIONS = TRIPFLOW_CATALOG;
+
+  // Reference city coordinates for offline demonstration estimates
+  const DEMO_STARTING_CITIES = [
+    { name: "Pune", aliases: ["pune"], lat: 18.5204, lng: 73.8567 },
+    { name: "Mumbai", aliases: ["mumbai", "bombay"], lat: 19.076, lng: 72.8777 },
+    { name: "Nashik", aliases: ["nashik", "nasik"], lat: 19.9975, lng: 73.7898 },
+    {
+      name: "Chhatrapati Sambhajinagar",
+      aliases: ["chhatrapati sambhajinagar", "sambhajinagar", "aurangabad"],
+      lat: 19.8762,
+      lng: 75.3433,
+    },
+    { name: "Kolhapur", aliases: ["kolhapur"], lat: 16.705, lng: 74.2433 },
+    { name: "Satara", aliases: ["satara"], lat: 17.6805, lng: 74.0183 },
+    { name: "Shirdi", aliases: ["shirdi"], lat: 19.7645, lng: 74.4762 },
+    { name: "Thane", aliases: ["thane"], lat: 19.2183, lng: 72.9781 },
+    { name: "Solapur", aliases: ["solapur"], lat: 17.6599, lng: 75.9064 },
+    { name: "Nagpur", aliases: ["nagpur"], lat: 21.1458, lng: 79.0882 },
+    { name: "Lonavala", aliases: ["lonavala"], lat: 18.7557, lng: 73.4091 },
+    {
+      name: "Ahilyanagar",
+      aliases: ["ahilyanagar", "ahmednagar"],
+      lat: 19.0948,
+      lng: 74.748,
+    },
+    { name: "Agra", aliases: ["agra"], lat: 27.1767, lng: 78.0081 },
+    { name: "Amritsar", aliases: ["amritsar"], lat: 31.634, lng: 74.8723 },
+    { name: "Varanasi", aliases: ["varanasi", "banaras", "kashi"], lat: 25.3176, lng: 82.9739 },
+    { name: "Jaipur", aliases: ["jaipur"], lat: 26.9124, lng: 75.7873 },
+    { name: "Tirupati", aliases: ["tirupati"], lat: 13.6288, lng: 79.4192 },
+    { name: "Mysuru", aliases: ["mysuru", "mysore"], lat: 12.2958, lng: 76.6394 },
+  ];
+
+  // Planner DOM Elements
+  const adminDistanceLimitDisplay = document.getElementById(
+    "adminDistanceLimitDisplay"
+  );
+  const routeModeBadge = document.getElementById("routeModeBadge");
+  const startLocationInput = document.getElementById("startLocationInput");
+  const startLocationError = document.getElementById("startLocationError");
+  const destinationSearchInput = document.getElementById(
+    "destinationSearchInput"
+  );
+  const filterButtons = document.querySelectorAll(".filter-btn");
+  const catalogCountText = document.getElementById("catalogCountText");
+  const destinationSelectorCard = document.getElementById(
+    "destinationSelectorCard"
+  );
+
+  const selectedDestinationsList = document.getElementById(
+    "selectedDestinationsList"
+  );
+  const selectedDestinationsError = document.getElementById(
+    "selectedDestinationsError"
+  );
+  const selectedCountBadge = document.getElementById("selectedCountBadge");
+  const calculateRouteBtn = document.getElementById("calculateRouteBtn");
+  const resetTripBtn = document.getElementById("resetTripBtn");
+
+  const plannerStatus = document.getElementById("plannerStatus");
+  const summaryPlaceholder = document.getElementById("summaryPlaceholder");
+  const summaryResults = document.getElementById("summaryResults");
+  const calculationSourceNotice = document.getElementById(
+    "calculationSourceNotice"
+  );
+  const limitValidationBanner = document.getElementById(
+    "limitValidationBanner"
+  );
+  const limitValidationTitle = document.getElementById("limitValidationTitle");
+  const limitValidationText = document.getElementById("limitValidationText");
+  const summaryDistance = document.getElementById("summaryDistance");
+  const summaryDuration = document.getElementById("summaryDuration");
+  const summaryMaxLimit = document.getElementById("summaryMaxLimit");
+  const summaryStartLocation = document.getElementById("summaryStartLocation");
+  const summaryStopCount = document.getElementById("summaryStopCount");
+  const summaryRouteList = document.getElementById("summaryRouteList");
+  const modifyTripBtn = document.getElementById("modifyTripBtn");
+  const summaryResetBtn = document.getElementById("summaryResetBtn");
+
+  // Planner State (loads any destinations selected on explore.html)
+  let selectedIds = loadStoredSelectedPlaceIds();
+  let activeCategory = "all";
+  let hasCalculatedRoute = false;
+
+  // Reads administrator-configured max distance (defaults to 500 km)
+  function getAdminDistanceLimitKm() {
+    try {
+      const storedValue = window.localStorage.getItem(ADMIN_LIMIT_STORAGE_KEY);
+      if (storedValue !== null) {
+        const parsed = Number(storedValue);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return Math.round(parsed);
+        }
+      }
+    } catch (error) {
+      // Ignore storage read errors in restricted environments
+    }
+    return DEFAULT_ADMIN_MAX_DISTANCE_KM;
+  }
+
+  // Checks if Google Maps Directions API is loaded and configured
+  function isGoogleMapsReady() {
+    return (
+      typeof window.google !== "undefined" &&
+      window.google.maps &&
+      typeof window.google.maps.DirectionsService === "function"
+    );
+  }
+
+  function updateHeaderBadges() {
+    const adminLimit = getAdminDistanceLimitKm();
+    adminDistanceLimitDisplay.textContent = adminLimit + " km";
+    routeModeBadge.textContent = isGoogleMapsReady()
+      ? "Google Maps API Connected"
+      : "Demo Data (No API Key)";
+  }
+
+  function getSelectedDestinations() {
+    return selectedIds
+      .map(function (id) {
+        return TRIPFLOW_DESTINATIONS.find(function (place) {
+          return place.id === id;
+        });
+      })
+      .filter(Boolean);
+  }
+
+  function formatDurationMinutes(totalMinutes) {
+    const rounded = Math.max(1, Math.round(totalMinutes));
+    const hours = Math.floor(rounded / 60);
+    const minutes = rounded % 60;
+    if (hours === 0) {
+      return minutes + " mins";
+    }
+    if (minutes === 0) {
+      return hours + (hours === 1 ? " hr" : " hrs");
+    }
+    return hours + (hours === 1 ? " hr " : " hrs ") + minutes + " mins";
+  }
+
+  // Haversine great-circle distance in kilometers
+  function calculateHaversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = Math.PI / 180;
+    const earthRadiusKm = 6371;
+    const dLat = (lat2 - lat1) * toRad;
+    const dLng = (lng2 - lng1) * toRad;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * toRad) *
+        Math.cos(lat2 * toRad) *
+        Math.sin(dLng / 2) *
+        Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  function resolveDemoStartingPoint(rawStartLocation) {
+    const normalized = rawStartLocation.trim().toLowerCase();
+    for (let i = 0; i < DEMO_STARTING_CITIES.length; i++) {
+      const city = DEMO_STARTING_CITIES[i];
+      const matched = city.aliases.some(function (alias) {
+        return normalized.includes(alias);
+      });
+      if (matched) {
+        return {
+          lat: city.lat,
+          lng: city.lng,
+          matchedCity: city.name,
+          usedFallbackReference: false,
+        };
+      }
+    }
+
+    // Fallback reference point when custom starting text is outside offline lookup
+    return {
+      lat: DEMO_STARTING_CITIES[0].lat,
+      lng: DEMO_STARTING_CITIES[0].lng,
+      matchedCity: DEMO_STARTING_CITIES[0].name,
+      usedFallbackReference: true,
+    };
+  }
+
+  // Builds a deterministic demonstration route using nearest-neighbor ordering
+  function calculateDemoRoute(startLocationText, selectedPlaces) {
+    const startPoint = resolveDemoStartingPoint(startLocationText);
+    const remaining = selectedPlaces.slice();
+    const legs = [];
+    const ROAD_FACTOR = 1.28;
+    const AVG_SPEED_KMH = 50;
+
+    let currentLat = startPoint.lat;
+    let currentLng = startPoint.lng;
+    let currentLabel = startLocationText;
+    let totalDistanceKm = 0;
+    let totalMinutes = 0;
+
+    while (remaining.length > 0) {
+      let nearestIndex = 0;
+      let shortestStraightKm = Infinity;
+
+      for (let i = 0; i < remaining.length; i++) {
+        const dist = calculateHaversineKm(
+          currentLat,
+          currentLng,
+          remaining[i].lat,
+          remaining[i].lng
+        );
+        if (dist < shortestStraightKm) {
+          shortestStraightKm = dist;
+          nearestIndex = i;
+        }
+      }
+
+      const nextPlace = remaining.splice(nearestIndex, 1)[0];
+      const legDistanceKm = Math.max(
+        1,
+        Math.round(shortestStraightKm * ROAD_FACTOR)
+      );
+      const legMinutes = Math.max(
+        10,
+        Math.round((legDistanceKm / AVG_SPEED_KMH) * 60)
+      );
+
+      totalDistanceKm += legDistanceKm;
+      totalMinutes += legMinutes;
+
+      legs.push({
+        from: currentLabel,
+        to: nextPlace.name,
+        category: nextPlace.category,
+        distanceKm: legDistanceKm,
+        durationMinutes: legMinutes,
+      });
+
+      currentLat = nextPlace.lat;
+      currentLng = nextPlace.lng;
+      currentLabel = nextPlace.name;
+    }
+
+    return {
+      source: "demo",
+      matchedCity: startPoint.matchedCity,
+      usedFallbackReference: startPoint.usedFallbackReference,
+      totalDistanceKm: totalDistanceKm,
+      totalMinutes: totalMinutes,
+      legs: legs,
+    };
+  }
+
+  // Calculates route via Google Maps DirectionsService when SDK is configured
+  function calculateGoogleMapsRoute(startLocationText, selectedPlaces) {
+    return new Promise(function (resolve, reject) {
+      const directionsService = new window.google.maps.DirectionsService();
+      const destinationPlace = selectedPlaces[selectedPlaces.length - 1];
+      const waypoints = selectedPlaces.slice(0, -1).map(function (place) {
+        return { location: place.address, stopover: true };
+      });
+
+      directionsService.route(
+        {
+          origin: startLocationText,
+          destination: destinationPlace.address,
+          waypoints: waypoints,
+          optimizeWaypoints: waypoints.length > 1,
+          travelMode: window.google.maps.TravelMode.DRIVING,
+        },
+        function (result, status) {
+          if (status !== "OK" || !result || !result.routes || !result.routes[0]) {
+            reject(new Error("Google Maps route request failed (" + status + ")."));
+            return;
+          }
+
+          const route = result.routes[0];
+          let totalMeters = 0;
+          let totalSeconds = 0;
+          const waypointOrder = route.waypoint_order || [];
+          const orderedStops = waypointOrder
+            .map(function (idx) {
+              return selectedPlaces[idx];
+            })
+            .concat([destinationPlace]);
+
+          const legs = route.legs.map(function (leg, idx) {
+            const meters = leg.distance ? leg.distance.value : 0;
+            const seconds = leg.duration ? leg.duration.value : 0;
+            totalMeters += meters;
+            totalSeconds += seconds;
+            const stop = orderedStops[idx];
+            return {
+              from: idx === 0 ? startLocationText : orderedStops[idx - 1].name,
+              to: stop ? stop.name : leg.end_address,
+              category: stop ? stop.category : "",
+              distanceKm: Math.round(meters / 1000),
+              durationMinutes: Math.round(seconds / 60),
+            };
+          });
+
+          resolve({
+            source: "google-maps",
+            totalDistanceKm: Math.round(totalMeters / 1000),
+            totalMinutes: Math.round(totalSeconds / 60),
+            legs: legs,
+          });
+        }
+      );
+    });
+  }
+
+  function renderCatalog() {
+    const query = destinationSearchInput.value.trim().toLowerCase();
+    const filtered = TRIPFLOW_DESTINATIONS.filter(function (place) {
+      const matchesCategory =
+        activeCategory === "all" || place.category === activeCategory;
+      const matchesSearch =
+        query === "" ||
+        place.name.toLowerCase().includes(query) ||
+        place.city.toLowerCase().includes(query) ||
+        place.address.toLowerCase().includes(query) ||
+        place.category.toLowerCase().includes(query);
+      return matchesCategory && matchesSearch;
+    });
+
+    catalogCountText.textContent =
+      "Showing " +
+      filtered.length +
+      " of " +
+      TRIPFLOW_DESTINATIONS.length +
+      " destinations";
+
+    destinationCatalogEl.textContent = "";
+
+    if (filtered.length === 0) {
+      const emptyBox = document.createElement("div");
+      emptyBox.className = "catalog-empty";
+      emptyBox.textContent =
+        "No destinations match your search. Try clearing the search box or switching categories.";
+      destinationCatalogEl.appendChild(emptyBox);
+      return;
+    }
+
+    filtered.forEach(function (place) {
+      const isSelected = selectedIds.indexOf(place.id) !== -1;
+
+      const card = document.createElement("article");
+      card.className = "catalog-item" + (isSelected ? " is-selected" : "");
+
+      const top = document.createElement("div");
+      top.className = "catalog-item-top";
+
+      const badge = document.createElement("span");
+      badge.className =
+        "destination-type " +
+        (place.category === "Religious" ? "type-religious" : "type-tourist");
+      badge.textContent = place.category;
+
+      const title = document.createElement("h3");
+      title.className = "catalog-item-title";
+      title.textContent = place.name;
+
+      const city = document.createElement("p");
+      city.className = "catalog-item-city";
+      city.textContent = place.city;
+
+      const desc = document.createElement("p");
+      desc.className = "catalog-item-desc";
+      desc.textContent = place.description;
+
+      top.appendChild(badge);
+      top.appendChild(title);
+      top.appendChild(city);
+      top.appendChild(desc);
+
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      actionBtn.className = "catalog-add-btn" + (isSelected ? " added" : "");
+      actionBtn.textContent = isSelected ? "Added (Click to Remove)" : "+ Add to Trip";
+      actionBtn.setAttribute("data-place-id", place.id);
+      actionBtn.addEventListener("click", function () {
+        toggleDestinationSelection(place.id);
+      });
+
+      card.appendChild(top);
+      card.appendChild(actionBtn);
+      destinationCatalogEl.appendChild(card);
+    });
+  }
+
+  function renderSelectedDestinations() {
+    const selectedPlaces = getSelectedDestinations();
+    selectedCountBadge.textContent = selectedPlaces.length + " selected";
+    selectedDestinationsList.textContent = "";
+
+    if (selectedPlaces.length === 0) {
+      const emptyState = document.createElement("div");
+      emptyState.className = "selected-empty";
+      emptyState.textContent =
+        "No destinations selected yet. Add one or more tourist or religious places from Step 2.";
+      selectedDestinationsList.appendChild(emptyState);
+      return;
+    }
+
+    selectedPlaces.forEach(function (place, index) {
+      const row = document.createElement("div");
+      row.className = "selected-stop-row";
+
+      const info = document.createElement("div");
+      info.className = "selected-stop-info";
+
+      const stopNum = document.createElement("span");
+      stopNum.className = "stop-number";
+      stopNum.textContent = String(index + 1);
+
+      const meta = document.createElement("div");
+      meta.className = "selected-stop-meta";
+
+      const name = document.createElement("span");
+      name.className = "selected-stop-name";
+      name.textContent = place.name;
+
+      const sub = document.createElement("span");
+      sub.className = "selected-stop-sub";
+      sub.textContent = place.category + " • " + place.city;
+
+      meta.appendChild(name);
+      meta.appendChild(sub);
+      info.appendChild(stopNum);
+      info.appendChild(meta);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "remove-stop-btn";
+      removeBtn.textContent = "Remove";
+      removeBtn.setAttribute("aria-label", "Remove " + place.name);
+      removeBtn.addEventListener("click", function () {
+        removeDestination(place.id);
+      });
+
+      row.appendChild(info);
+      row.appendChild(removeBtn);
+      selectedDestinationsList.appendChild(row);
+    });
+  }
+
+  function toggleDestinationSelection(placeId) {
+    const existingIndex = selectedIds.indexOf(placeId);
+    if (existingIndex !== -1) {
+      removeDestination(placeId);
+      return;
+    }
+
+    selectedIds.push(placeId);
+    saveStoredSelectedPlaceIds(selectedIds);
+    selectedDestinationsError.textContent = "";
+    clearFormStatus(plannerStatus);
+    renderCatalog();
+    renderSelectedDestinations();
+
+    if (hasCalculatedRoute && startLocationInput.value.trim() !== "") {
+      runRouteCalculation();
+    }
+  }
+
+  function removeDestination(placeId) {
+    selectedIds = selectedIds.filter(function (id) {
+      return id !== placeId;
+    });
+    saveStoredSelectedPlaceIds(selectedIds);
+    selectedDestinationsError.textContent = "";
+    clearFormStatus(plannerStatus);
+    renderCatalog();
+    renderSelectedDestinations();
+
+    if (selectedIds.length === 0) {
+      hasCalculatedRoute = false;
+      summaryResults.hidden = true;
+      summaryPlaceholder.hidden = false;
+      return;
+    }
+
+    if (hasCalculatedRoute && startLocationInput.value.trim() !== "") {
+      runRouteCalculation();
+    }
+  }
+
+  function renderTripSummary(startLocationText, selectedPlaces, routeData) {
+    const adminLimitKm = getAdminDistanceLimitKm();
+    const isWithinLimit = routeData.totalDistanceKm <= adminLimitKm;
+    const differenceKm = Math.abs(adminLimitKm - routeData.totalDistanceKm);
+
+    summaryPlaceholder.hidden = true;
+    summaryResults.hidden = false;
+
+    // 1. Source Notice (Google Maps API vs. Demonstration Mode)
+    calculationSourceNotice.textContent = "";
+    const noticeStrong = document.createElement("strong");
+    if (routeData.source === "google-maps") {
+      noticeStrong.textContent = "Google Maps Route: ";
+      calculationSourceNotice.appendChild(noticeStrong);
+      calculationSourceNotice.appendChild(
+        document.createTextNode(
+          "Distance and travel time calculated using the configured Google Maps Directions API."
+        )
+      );
+    } else {
+      noticeStrong.textContent = "Demonstration Data Only: ";
+      calculationSourceNotice.appendChild(noticeStrong);
+      const demoMessage = routeData.usedFallbackReference
+        ? "Google Maps API credentials are not configured yet, and \"" +
+          startLocationText +
+          "\" is not in the offline city lookup. Sample distances are demonstrated from " +
+          routeData.matchedCity +
+          " as a reference point."
+        : "Google Maps API credentials are not configured yet. Distances and travel times shown below are demonstration road estimates using sample coordinates for " +
+          routeData.matchedCity +
+          ".";
+      calculationSourceNotice.appendChild(document.createTextNode(demoMessage));
+    }
+
+    // 2. Distance Limit Validation Banner
+    limitValidationBanner.className =
+      "limit-banner " + (isWithinLimit ? "limit-accepted" : "limit-exceeded");
+
+    if (isWithinLimit) {
+      limitValidationTitle.textContent = "Within Distance Limit";
+      limitValidationText.textContent =
+        "Your planned route (" +
+        routeData.totalDistanceKm +
+        " km) is within the administrator limit of " +
+        adminLimitKm +
+        " km (" +
+        differenceKm +
+        " km remaining).";
+    } else {
+      limitValidationTitle.textContent = "Exceeds Distance Limit";
+      limitValidationText.textContent =
+        "Your planned route (" +
+        routeData.totalDistanceKm +
+        " km) exceeds the administrator limit of " +
+        adminLimitKm +
+        " km by " +
+        differenceKm +
+        " km. Please remove or modify your selected destinations.";
+    }
+
+    // 3. Metrics & Details
+    summaryDistance.textContent = routeData.totalDistanceKm + " km";
+    summaryDuration.textContent = formatDurationMinutes(routeData.totalMinutes);
+    summaryMaxLimit.textContent = adminLimitKm + " km";
+    summaryStartLocation.textContent = startLocationText;
+    summaryStopCount.textContent =
+      selectedPlaces.length +
+      (selectedPlaces.length === 1 ? " destination" : " destinations");
+
+    // 4. Suggested Visiting Order
+    summaryRouteList.textContent = "";
+    routeData.legs.forEach(function (leg) {
+      const li = document.createElement("li");
+      const stopTitle = document.createElement("strong");
+      stopTitle.textContent = leg.to;
+      const meta = document.createElement("span");
+      meta.className = "route-leg-meta";
+      meta.textContent =
+        " — " +
+        leg.distanceKm +
+        " km (" +
+        formatDurationMinutes(leg.durationMinutes) +
+        ") from " +
+        leg.from;
+      li.appendChild(stopTitle);
+      li.appendChild(meta);
+      summaryRouteList.appendChild(li);
+    });
+  }
+
+  function runRouteCalculation() {
+    clearFormStatus(plannerStatus);
+    const startLocationText = startLocationInput.value.trim();
+    const selectedPlaces = getSelectedDestinations();
+    let isValid = true;
+
+    if (startLocationText === "") {
+      showFieldError(
+        startLocationInput,
+        startLocationError,
+        "Please enter your starting location."
+      );
+      isValid = false;
+    } else {
+      clearFieldError(startLocationInput, startLocationError, true);
+    }
+
+    if (selectedPlaces.length === 0) {
+      selectedDestinationsError.textContent =
+        "Please select at least one destination.";
+      isValid = false;
+    } else {
+      selectedDestinationsError.textContent = "";
+    }
+
+    if (!isValid) {
+      showFormStatus(
+        plannerStatus,
+        "error",
+        "Enter a starting location and select at least one destination to calculate your route."
+      );
+      return;
+    }
+
+    hasCalculatedRoute = true;
+
+    if (isGoogleMapsReady()) {
+      calculateRouteBtn.disabled = true;
+      calculateRouteBtn.textContent = "Calculating...";
+
+      calculateGoogleMapsRoute(startLocationText, selectedPlaces)
+        .then(function (routeData) {
+          renderTripSummary(startLocationText, selectedPlaces, routeData);
+        })
+        .catch(function (error) {
+          showFormStatus(
+            plannerStatus,
+            "error",
+            error.message + " Showing demonstration estimates instead."
+          );
+          const demoData = calculateDemoRoute(startLocationText, selectedPlaces);
+          renderTripSummary(startLocationText, selectedPlaces, demoData);
+        })
+        .finally(function () {
+          calculateRouteBtn.disabled = false;
+          calculateRouteBtn.textContent = "Calculate Route";
+        });
+    } else {
+      const demoData = calculateDemoRoute(startLocationText, selectedPlaces);
+      renderTripSummary(startLocationText, selectedPlaces, demoData);
+    }
+  }
+
+  function resetTripPlanner() {
+    startLocationInput.value = "";
+    clearFieldError(startLocationInput, startLocationError, false);
+    destinationSearchInput.value = "";
+    activeCategory = "all";
+    selectedIds = [];
+    saveStoredSelectedPlaceIds(selectedIds);
+    hasCalculatedRoute = false;
+    selectedDestinationsError.textContent = "";
+    clearFormStatus(plannerStatus);
+
+    filterButtons.forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-category") === "all");
+    });
+
+    summaryResults.hidden = true;
+    summaryPlaceholder.hidden = false;
+    renderCatalog();
+    renderSelectedDestinations();
+  }
+
+  // Event Listeners
+  startLocationInput.addEventListener("input", function () {
+    clearFieldError(startLocationInput, startLocationError, false);
+    clearFormStatus(plannerStatus);
+  });
+
+  destinationSearchInput.addEventListener("input", function () {
+    renderCatalog();
+  });
+
+  filterButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      activeCategory = button.getAttribute("data-category") || "all";
+      filterButtons.forEach(function (btn) {
+        btn.classList.toggle("active", btn === button);
+      });
+      renderCatalog();
+    });
+  });
+
+  calculateRouteBtn.addEventListener("click", runRouteCalculation);
+  resetTripBtn.addEventListener("click", resetTripPlanner);
+  summaryResetBtn.addEventListener("click", resetTripPlanner);
+
+  modifyTripBtn.addEventListener("click", function () {
+    if (destinationSelectorCard) {
+      destinationSelectorCard.scrollIntoView({ behavior: "smooth" });
+    }
+    destinationSearchInput.focus();
+  });
+
+  // Initial Render
+  updateHeaderBadges();
+  renderCatalog();
+  renderSelectedDestinations();
+}
+
+/* ---------------------------------------------------------
+   Destination Exploration Page (explore.html)
+   Displays 4 sections:
+   1. Recommended Trips – Manache 5 Ganpati Darshan
+   2. Explore Pune
+   3. Explore Maharashtra
+   4. Explore India
+   --------------------------------------------------------- */
+const exploreRecommendedGrid = document.getElementById("exploreRecommendedGrid");
+
+if (exploreRecommendedGrid) {
+  const recommendedTripConfig = DEFAULT_RECOMMENDED_TRIP;
+  const exploreRecommendedSection = document.getElementById(
+    "exploreRecommendedSection"
+  );
+  const recommendedTripBanner = document.getElementById(
+    "recommendedTripBanner"
+  );
+  const recommendedTripTitle = document.getElementById("recommendedTripTitle");
+  const recommendedTripSubtitle = document.getElementById(
+    "recommendedTripSubtitle"
+  );
+  const recommendedTripOrderList = document.getElementById(
+    "recommendedTripOrderList"
+  );
+  const addRecommendedTripBtn = document.getElementById(
+    "addRecommendedTripBtn"
+  );
+
+  const explorePuneSection = document.getElementById("explorePuneSection");
+  const explorePuneGrid = document.getElementById("explorePuneGrid");
+  const exploreMaharashtraSection = document.getElementById(
+    "exploreMaharashtraSection"
+  );
+  const exploreMaharashtraGrid = document.getElementById(
+    "exploreMaharashtraGrid"
+  );
+  const exploreIndiaSection = document.getElementById("exploreIndiaSection");
+  const exploreIndiaGrid = document.getElementById("exploreIndiaGrid");
+
+  const exploreSearchInput = document.getElementById("exploreSearchInput");
+  const exploreEmptyMessage = document.getElementById("exploreEmptyMessage");
+  const exploreSelectedList = document.getElementById("exploreSelectedList");
+  const exploreSelectedCount = document.getElementById("exploreSelectedCount");
+  const exploreDuplicateNotice = document.getElementById(
+    "exploreDuplicateNotice"
+  );
+
+  // Initialize from ?place= (homepage click) or sessionStorage
+  const urlParams = new URLSearchParams(window.location.search);
+  const preselectedSlug = urlParams.get("place");
+  let exploreSelectedIds = [];
+
+  if (preselectedSlug) {
+    const matchedPlace = TRIPFLOW_CATALOG.find(function (place) {
+      return place.id === preselectedSlug;
+    });
+    if (matchedPlace) {
+      exploreSelectedIds = [matchedPlace.id];
+      saveStoredSelectedPlaceIds(exploreSelectedIds);
+    }
+  } else {
+    exploreSelectedIds = loadStoredSelectedPlaceIds();
+  }
+
+  function renderRecommendedTripBanner(recommendedPlaces) {
+    recommendedTripTitle.textContent = recommendedTripConfig.title;
+    recommendedTripSubtitle.textContent = recommendedTripConfig.subtitle;
+    recommendedTripOrderList.textContent = "";
+
+    recommendedPlaces.forEach(function (place, index) {
+      const li = document.createElement("li");
+      li.className = "recommended-stop-pill";
+      li.textContent = index + 1 + ". " + place.name;
+      recommendedTripOrderList.appendChild(li);
+    });
+
+    const allSelected =
+      recommendedPlaces.length > 0 &&
+      recommendedPlaces.every(function (place) {
+        return exploreSelectedIds.indexOf(place.id) !== -1;
+      });
+
+    addRecommendedTripBtn.disabled = allSelected;
+    addRecommendedTripBtn.classList.toggle("added", allSelected);
+    addRecommendedTripBtn.textContent = allSelected
+      ? "Manache 5 Trip Added"
+      : "Add Manache 5 Trip";
+  }
+
+  function addPlaceToExploreTrip(placeId) {
+    const place = TRIPFLOW_CATALOG.find(function (item) {
+      return item.id === placeId;
+    });
+    if (!place) {
+      return;
+    }
+
+    if (exploreSelectedIds.indexOf(place.id) !== -1) {
+      exploreDuplicateNotice.textContent =
+        place.name + " is already added to your trip.";
+      return;
+    }
+
+    exploreSelectedIds.push(place.id);
+    saveStoredSelectedPlaceIds(exploreSelectedIds);
+    exploreDuplicateNotice.textContent = "";
+    renderExploreSections();
+    renderExploreSelectedPlaces();
+  }
+
+  function addFullRecommendedTrip() {
+    const recommendedPlaces = getRecommendedTripPlaces(recommendedTripConfig);
+    let addedCount = 0;
+
+    recommendedPlaces.forEach(function (place) {
+      if (exploreSelectedIds.indexOf(place.id) === -1) {
+        exploreSelectedIds.push(place.id);
+        addedCount += 1;
+      }
+    });
+
+    saveStoredSelectedPlaceIds(exploreSelectedIds);
+
+    if (addedCount === 0) {
+      exploreDuplicateNotice.textContent =
+        recommendedTripConfig.title + " places are already in your trip.";
+    } else {
+      exploreDuplicateNotice.textContent =
+        "Added " +
+        recommendedTripConfig.title +
+        " in traditional order (1 to " +
+        recommendedPlaces.length +
+        ").";
+    }
+
+    renderExploreSections();
+    renderExploreSelectedPlaces();
+  }
+
+  function removePlaceFromExploreTrip(placeId) {
+    exploreSelectedIds = exploreSelectedIds.filter(function (id) {
+      return id !== placeId;
+    });
+    saveStoredSelectedPlaceIds(exploreSelectedIds);
+    exploreDuplicateNotice.textContent = "";
+    renderExploreSections();
+    renderExploreSelectedPlaces();
+  }
+
+  function buildExploreCard(place, orderLabel) {
+    const isAdded = exploreSelectedIds.indexOf(place.id) !== -1;
+
+    const card = document.createElement("article");
+    card.className = "destination-card";
+
+    const imageWrap = document.createElement("div");
+    imageWrap.className = "destination-image-wrap";
+
+    const img = document.createElement("img");
+    img.src = place.image;
+    img.alt = place.alt;
+    img.className = "destination-image";
+    imageWrap.appendChild(img);
+
+    const body = document.createElement("div");
+    body.className = "destination-body";
+
+    const badge = document.createElement("span");
+    badge.className =
+      "destination-type " +
+      (place.category === "Religious" ? "type-religious" : "type-tourist");
+    badge.textContent = orderLabel
+      ? orderLabel + " • " + place.category
+      : place.category;
+
+    const title = document.createElement("h3");
+    title.className = "destination-name";
+    title.textContent = place.name;
+
+    const addressLine = document.createElement("p");
+    addressLine.className = "explore-card-address";
+    addressLine.textContent = place.city;
+
+    const desc = document.createElement("p");
+    desc.className = "destination-desc";
+    desc.textContent = place.description;
+
+    const actionWrap = document.createElement("div");
+    actionWrap.className = "explore-card-action";
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className =
+      "btn btn-primary explore-add-btn" + (isAdded ? " added" : "");
+    addBtn.textContent = isAdded ? "Added to Trip" : "Add Place to Your Trip";
+    addBtn.disabled = isAdded;
+    addBtn.addEventListener("click", function () {
+      addPlaceToExploreTrip(place.id);
+    });
+
+    actionWrap.appendChild(addBtn);
+    body.appendChild(badge);
+    body.appendChild(title);
+    body.appendChild(addressLine);
+    body.appendChild(desc);
+    body.appendChild(actionWrap);
+
+    card.appendChild(imageWrap);
+    card.appendChild(body);
+    return card;
+  }
+
+  function matchesExploreSearch(place, searchTerm) {
+    if (searchTerm === "") {
+      return true;
+    }
+    return (
+      place.name.toLowerCase().includes(searchTerm) ||
+      place.city.toLowerCase().includes(searchTerm) ||
+      place.address.toLowerCase().includes(searchTerm)
+    );
+  }
+
+  function renderSectionGrid(sectionEl, gridEl, places, isRecommended) {
+    gridEl.textContent = "";
+    if (places.length === 0) {
+      sectionEl.hidden = true;
+      return;
+    }
+    sectionEl.hidden = false;
+    places.forEach(function (place, index) {
+      const orderLabel = isRecommended ? "Stop " + (index + 1) : "";
+      gridEl.appendChild(buildExploreCard(place, orderLabel));
+    });
+  }
+
+  function renderExploreSections() {
+    const searchTerm = exploreSearchInput.value.trim().toLowerCase();
+
+    // 1. Recommended places in exact traditional order
+    const allRecommended = getRecommendedTripPlaces(recommendedTripConfig);
+    renderRecommendedTripBanner(allRecommended);
+
+    const filteredRecommended = allRecommended.filter(function (place) {
+      return matchesExploreSearch(place, searchTerm);
+    });
+    if (recommendedTripBanner) {
+      recommendedTripBanner.hidden =
+        searchTerm !== "" && filteredRecommended.length === 0;
+    }
+    renderSectionGrid(
+      exploreRecommendedSection,
+      exploreRecommendedGrid,
+      filteredRecommended,
+      true
+    );
+
+    // 2. Pune, 3. Maharashtra, 4. All-India
+    const punePlaces = [];
+    const maharashtraPlaces = [];
+    const indiaPlaces = [];
+
+    TRIPFLOW_CATALOG.forEach(function (place) {
+      if (!matchesExploreSearch(place, searchTerm)) {
+        return;
+      }
+      const region = getDestinationRegion(place, recommendedTripConfig);
+      if (region === "pune") {
+        punePlaces.push(place);
+      } else if (region === "maharashtra") {
+        maharashtraPlaces.push(place);
+      } else if (region === "india") {
+        indiaPlaces.push(place);
+      }
+    });
+
+    renderSectionGrid(explorePuneSection, explorePuneGrid, punePlaces, false);
+    renderSectionGrid(
+      exploreMaharashtraSection,
+      exploreMaharashtraGrid,
+      maharashtraPlaces,
+      false
+    );
+    renderSectionGrid(exploreIndiaSection, exploreIndiaGrid, indiaPlaces, false);
+
+    const totalVisible =
+      filteredRecommended.length +
+      punePlaces.length +
+      maharashtraPlaces.length +
+      indiaPlaces.length;
+
+    exploreEmptyMessage.hidden = totalVisible > 0;
+  }
+
+  function renderExploreSelectedPlaces() {
+    exploreSelectedCount.textContent = exploreSelectedIds.length + " selected";
+    exploreSelectedList.textContent = "";
+
+    if (exploreSelectedIds.length === 0) {
+      const emptyItem = document.createElement("li");
+      emptyItem.className = "selected-empty";
+      emptyItem.textContent =
+        'No places selected yet. Click "Add Manache 5 Trip" or "Add Place to Your Trip" above.';
+      exploreSelectedList.appendChild(emptyItem);
+      return;
+    }
+
+    exploreSelectedIds.forEach(function (id, index) {
+      const place = TRIPFLOW_CATALOG.find(function (item) {
+        return item.id === id;
+      });
+      if (!place) {
+        return;
+      }
+
+      const item = document.createElement("li");
+      item.className = "selected-place-item";
+
+      const info = document.createElement("div");
+      info.className = "selected-place-info";
+
+      const stopNum = document.createElement("span");
+      stopNum.className = "stop-number";
+      stopNum.textContent = String(index + 1);
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "selected-place-name";
+      nameSpan.textContent = place.name;
+
+      const badge = document.createElement("span");
+      badge.className =
+        "destination-type " +
+        (place.category === "Religious" ? "type-religious" : "type-tourist");
+      badge.textContent = place.category;
+
+      info.appendChild(stopNum);
+      info.appendChild(nameSpan);
+      info.appendChild(badge);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "remove-stop-btn";
+      removeBtn.textContent = "Remove";
+      removeBtn.setAttribute("aria-label", "Remove " + place.name);
+      removeBtn.addEventListener("click", function () {
+        removePlaceFromExploreTrip(place.id);
+      });
+
+      item.appendChild(info);
+      item.appendChild(removeBtn);
+      exploreSelectedList.appendChild(item);
+    });
+  }
+
+  addRecommendedTripBtn.addEventListener("click", addFullRecommendedTrip);
+  exploreSearchInput.addEventListener("input", renderExploreSections);
+
+  // Initial render
+  renderExploreSections();
+  renderExploreSelectedPlaces();
+}

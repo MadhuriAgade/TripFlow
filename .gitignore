@@ -1,0 +1,18 @@
+# Environment & Virtual Environments
+.env
+.venv/
+venv/
+
+# Python Bytecode
+__pycache__/
+*.pyc
+
+# Dependencies & IDE / OS Files
+node_modules/
+.vscode/
+.idea/
+.DS_Store
+
+# Local Miro Browser Export (contains personal session data)
+TripFlow - Miro.html
+TripFlow - Miro_files/

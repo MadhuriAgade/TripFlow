@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TripFlow | Smart Distance-Based Multi-Location Trip Planning</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Header & Navigation Bar -->
+  <header class="site-header">
+    <div class="container navbar">
+      <a href="index.html" class="brand">
+        <img src="assets/images/tripflow-logo.svg" alt="TripFlow Logo" class="brand-logo">
+        <span class="brand-name">TripFlow</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link active">Home</a>
+        <a href="#about" class="nav-link">About</a>
+        <a href="#how-it-works" class="nav-link">How It Works</a>
+        <a href="login.html" class="nav-link">Login</a>
+        <a href="register.html" class="nav-link nav-btn">Register</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <h1 class="hero-title">Explore More Places. Plan Your Journey Smarter.</h1>
+          <p class="hero-description">
+            Choose multiple tourist and religious destinations, calculate your route distance
+            and travel time, and plan your journey within the distance limit.
+          </p>
+
+          <div class="hero-actions">
+            <a href="explore.html" class="btn btn-primary">Start Planning</a>
+            <a href="explore.html" class="btn btn-outline">Explore Destinations</a>
+          </div>
+
+          <p class="hero-highlights">
+            Multi-location selection &bull; Google Maps route calculation &bull; Admin distance limit check
+          </p>
+        </div>
+
+        <figure class="hero-photo-frame">
+          <img
+            src="assets/images/hero-raigad-fort.jpg"
+            alt="Nagarkhana gateway at Raigad Fort in Maharashtra"
+            class="hero-photo"
+          >
+          <figcaption class="hero-caption">
+            Raigad Fort, Maharashtra &mdash; Historic Tourist Destination
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Destination Showcase Section -->
+    <section class="destinations-section" id="destinations">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Popular Tourist &amp; Religious Destinations</h2>
+          <p class="section-subtitle">
+            Search and combine attractions and sacred places into a single multi-location trip.
+          </p>
+        </div>
+
+        <div class="destination-grid">
+          <!-- Destination 1 -->
+          <a href="explore.html?place=ajanta-caves" class="destination-card destination-card-link">
+            <div class="destination-image-wrap">
+              <img
+                src="assets/images/ajanta-caves.jpg"
+                alt="Rock-cut Buddhist caves carved into the cliff at Ajanta Caves, Maharashtra"
+                class="destination-image"
+              >
+            </div>
+            <div class="destination-body">
+              <span class="destination-type type-tourist">Tourist</span>
+              <h3 class="destination-name">Ajanta Caves</h3>
+              <p class="destination-desc">
+                Ancient rock-cut Buddhist cave monuments in Maharashtra, famous for centuries-old
+                carvings and murals.
+              </p>
+            </div>
+          </a>
+
+          <!-- Destination 2 -->
+          <a href="explore.html?place=mahabaleshwar" class="destination-card destination-card-link">
+            <div class="destination-image-wrap">
+              <img
+                src="assets/images/mahabaleshwar.jpg"
+                alt="Scenic valley and hills of Mahabaleshwar in the Western Ghats, Maharashtra"
+                class="destination-image"
+              >
+            </div>
+            <div class="destination-body">
+              <span class="destination-type type-tourist">Tourist</span>
+              <h3 class="destination-name">Mahabaleshwar</h3>
+              <p class="destination-desc">
+                Scenic hill station in the Western Ghats known for panoramic valley viewpoints and
+                accessible sightseeing points.
+              </p>
+            </div>
+          </a>
+
+          <!-- Destination 3 -->
+          <a href="explore.html?place=shirdi-temple" class="destination-card destination-card-link">
+            <div class="destination-image-wrap">
+              <img
+                src="assets/images/shirdi-temple.jpg"
+                alt="Golden spire and stone walls of Sri Sai Baba Temple in Shirdi, Maharashtra"
+                class="destination-image"
+              >
+            </div>
+            <div class="destination-body">
+              <span class="destination-type type-religious">Religious</span>
+              <h3 class="destination-name">Shirdi Sai Baba Temple</h3>
+              <p class="destination-desc">
+                Revered spiritual destination in Maharashtra visited by pilgrims planning multi-stop
+                regional journeys.
+              </p>
+            </div>
+          </a>
+
+          <!-- Destination 4 -->
+          <a href="explore.html?place=ellora-caves" class="destination-card destination-card-link">
+            <div class="destination-image-wrap">
+              <img
+                src="assets/images/ellora-caves.jpg"
+                alt="Intricate stone frieze carvings at Cave 16 Kailasa Temple in Ellora Caves, Maharashtra"
+                class="destination-image"
+              >
+            </div>
+            <div class="destination-body">
+              <span class="destination-type type-tourist">Tourist</span>
+              <h3 class="destination-name">Ellora Caves</h3>
+              <p class="destination-desc">
+                UNESCO World Heritage rock-cut temple complex celebrated for the monolithic
+                Kailasa Temple architecture.
+              </p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- How TripFlow Works Section -->
+    <section class="workflow-section" id="how-it-works">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">How TripFlow Works</h2>
+          <p class="section-subtitle">
+            Plan multi-location trips in three straightforward steps before you begin travelling.
+          </p>
+        </div>
+
+        <ol class="steps-row">
+          <li class="step-item">
+            <span class="step-badge">Step 1</span>
+            <h3 class="step-heading">Select Destinations</h3>
+            <p class="step-desc">
+              Enter your starting location and choose multiple tourist or religious places you want
+              to include in your trip.
+            </p>
+          </li>
+
+          <li class="step-item">
+            <span class="step-badge">Step 2</span>
+            <h3 class="step-heading">Calculate Your Route</h3>
+            <p class="step-desc">
+              TripFlow sends your selected places to the Google Maps API to calculate total route
+              distance and estimated travel time.
+            </p>
+          </li>
+
+          <li class="step-item">
+            <span class="step-badge">Step 3</span>
+            <h3 class="step-heading">Check the Distance Limit</h3>
+            <p class="step-desc">
+              TripFlow compares the total route distance against the maximum distance configured by
+              the administrator.
+            </p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- About TripFlow Section -->
+    <section class="about-section" id="about">
+      <div class="container about-grid">
+        <div class="about-main">
+          <h2 class="section-title">About TripFlow</h2>
+          <p class="about-paragraph">
+            Planning a visit to several tourist and religious places often requires searching each
+            place separately, calculating distances manually, and guessing whether all destinations
+            can be covered in one trip.
+          </p>
+          <p class="about-paragraph">
+            TripFlow brings these steps together in one web application. Using the Google Maps API
+            and administrator-configured distance rules, it helps users evaluate multi-location
+            routes clearly before saving their trip.
+          </p>
+        </div>
+
+        <div class="about-roles">
+          <div class="role-block">
+            <h3 class="role-title">For Users</h3>
+            <ul class="role-list">
+              <li>Enter starting location and search tourist or religious places</li>
+              <li>View calculated route distance, travel time, and visiting order</li>
+              <li>Save and modify trips that stay within the distance limit</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-layout">
+      <div class="footer-brand-block">
+        <a href="index.html" class="footer-brand-link">
+          <img src="assets/images/tripflow-logo.svg" alt="TripFlow Logo" class="footer-logo-img">
+          <span class="footer-logo-text">TripFlow</span>
+        </a>
+        <p class="footer-tagline">
+          Smart Distance-Based Multi-Location Trip Planning System
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Footer Navigation">
+        <a href="index.html">Home</a>
+        <a href="#about">About</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="login.html">Login</a>
+        <a href="register.html">Register</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p class="footer-note">&copy; TripFlow</p>
+    </div>
+  </footer>
+</body>
+</html>

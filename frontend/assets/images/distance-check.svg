@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" role="img" aria-label="Route Distance Validation Illustration">
+  <rect width="360" height="200" rx="16" fill="#f0f9ff"/>
+  <!-- Route Line -->
+  <path d="M55 120 Q125 60 180 115 T305 90" fill="none" stroke="#0d9488" stroke-width="5" stroke-dasharray="8 6" stroke-linecap="round"/>
+  <circle cx="55" cy="120" r="10" fill="#0f4c81" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="180" cy="115" r="10" fill="#0d9488" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="305" cy="90" r="10" fill="#0f4c81" stroke="#ffffff" stroke-width="3"/>
+  <!-- Status Pills -->
+  <rect x="52" y="146" width="118" height="32" rx="16" fill="#0d9488"/>
+  <text x="111" y="166" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">Limit Accepted</text>
+  <rect x="190" y="146" width="118" height="32" rx="16" fill="#ffffff" stroke="#0f4c81" stroke-width="2"/>
+  <text x="249" y="166" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f4c81" text-anchor="middle">Order Suggested</text>
+</svg>
