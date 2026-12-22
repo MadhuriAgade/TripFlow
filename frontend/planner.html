@@ -17,9 +17,9 @@
 
       <nav class="nav-links" aria-label="Main Navigation">
         <a href="index.html" class="nav-link">Home</a>
-        <a href="index.html#about" class="nav-link">About</a>
-        <a href="index.html#how-it-works" class="nav-link">How It Works</a>
+        <a href="explore.html" class="nav-link">Explore</a>
         <a href="planner.html" class="nav-link active">Trip Planner</a>
+        <a href="dashboard.html" class="nav-link">My Trips</a>
         <a href="login.html" class="nav-link">Login</a>
         <a href="register.html" class="nav-link nav-btn">Register</a>
       </nav>
@@ -217,20 +217,39 @@
                 <ol id="summaryRouteList" class="route-order-list"></ol>
               </div>
 
-              <!-- Prototype Persistence Note -->
-              <p class="field-hint">
-                <strong>Note:</strong> Trips are validated in your browser only and are not
-                permanently saved yet because backend/database integration is not connected.
+              <!-- Trip Save Status & Note -->
+              <div id="tripSaveStatus" class="form-status" role="status" aria-live="polite"></div>
+
+              <p id="saveEligibilityHint" class="field-hint">
+                Trips calculated with genuine Google Maps routes within the distance limit can be confirmed and saved to your account.
               </p>
 
               <!-- Summary Actions -->
               <div class="planner-actions">
-                <button type="button" id="modifyTripBtn" class="btn btn-primary">
+                <button type="button" id="confirmSaveTripBtn" class="btn btn-primary">
+                  Confirm &amp; Save Trip
+                </button>
+                <a href="dashboard.html" id="viewSavedTripLink" class="btn btn-outline" hidden>
+                  Open My Trips Dashboard
+                </a>
+                <button type="button" id="modifyTripBtn" class="btn btn-outline">
                   Modify Destinations
                 </button>
                 <button type="button" id="summaryResetBtn" class="btn btn-outline">
                   Reset Trip
                 </button>
+              </div>
+            </div>
+
+            <!-- Interactive Embedded Google Map -->
+            <div id="tripMapSection" class="trip-map-section">
+              <div class="trip-map-header">
+                <h3 class="route-order-heading">Interactive Route Map</h3>
+                <span id="tripMapStatusTag" class="map-status-tag">Configuration Required</span>
+              </div>
+              <div id="tripMapCanvas" class="trip-map-canvas" hidden></div>
+              <div id="tripMapFallback" class="trip-map-fallback" role="status" aria-live="polite">
+                Interactive Google Map requires a browser-restricted Maps JavaScript API key configuration. Demo distance estimates remain clearly labelled above when available.
               </div>
             </div>
           </div>
@@ -257,13 +276,14 @@
         <a href="index.html#about">About</a>
         <a href="index.html#how-it-works">How It Works</a>
         <a href="planner.html">Trip Planner</a>
+        <a href="dashboard.html">My Trips</a>
         <a href="login.html">Login</a>
         <a href="register.html">Register</a>
       </nav>
     </div>
 
     <div class="container footer-bottom">
-      <p class="footer-note">MCA First-Year College Project &bull; TripFlow</p>
+      <p class="footer-note">&copy; TripFlow</p>
     </div>
   </footer>
 

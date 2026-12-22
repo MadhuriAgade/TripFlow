@@ -834,10 +834,11 @@ const TRIPFLOW_CATALOG = [
   },
 ];
 
-function getRecommendedTripPlaces(recommendedConfig) {
+function getRecommendedTripPlaces(recommendedConfig, catalogList) {
+  const sourceCatalog = catalogList || TRIPFLOW_CATALOG;
   return recommendedConfig.placeNames
     .map(function (name) {
-      return TRIPFLOW_CATALOG.find(function (place) {
+      return sourceCatalog.find(function (place) {
         return place.name.toLowerCase() === name.toLowerCase();
       });
     })
@@ -862,7 +863,7 @@ function getDestinationRegion(place, recommendedConfig) {
   return "india";
 }
 
-function loadStoredSelectedPlaceIds() {
+function loadRawStoredSelectedPlaceIds() {
   try {
     const raw = window.sessionStorage.getItem(SELECTED_PLACES_STORAGE_KEY);
     if (!raw) {
@@ -872,19 +873,177 @@ function loadStoredSelectedPlaceIds() {
     if (!Array.isArray(parsed)) {
       return [];
     }
-    const uniqueValid = [];
+    const uniqueIds = [];
     parsed.forEach(function (id) {
-      const exists = TRIPFLOW_CATALOG.some(function (place) {
-        return place.id === id;
-      });
-      if (exists && uniqueValid.indexOf(id) === -1) {
-        uniqueValid.push(id);
+      if (typeof id === "string" && id.trim() !== "" && uniqueIds.indexOf(id) === -1) {
+        uniqueIds.push(id);
       }
     });
-    return uniqueValid;
+    return uniqueIds;
   } catch (error) {
     return [];
   }
+}
+
+function loadStoredSelectedPlaceIds(catalogList) {
+  const sourceCatalog = catalogList || TRIPFLOW_CATALOG;
+  const rawIds = loadRawStoredSelectedPlaceIds();
+  return rawIds.filter(function (id) {
+    return sourceCatalog.some(function (place) {
+      return place.id === id;
+    });
+  });
+}
+
+function formatCityFromAddress(address) {
+  const parts = String(address || "")
+    .split(",")
+    .map(function (part) {
+      return part.trim();
+    })
+    .filter(Boolean);
+  if (parts.length >= 3) {
+    return parts[parts.length - 3];
+  }
+  return parts[0] || "";
+}
+
+function getFallbackImageForCategory(category) {
+  return String(category || "").trim().toLowerCase() === "religious"
+    ? "assets/images/religious-destinations.svg"
+    : "assets/images/tourist-destinations.svg";
+}
+
+function resolveDestinationImageUrl(imagePath, category) {
+  const cleaned = String(imagePath || "").trim().replace(/\\/g, "/");
+  if (!cleaned) {
+    return getFallbackImageForCategory(category);
+  }
+  if (cleaned.indexOf("/assets/") === 0) {
+    return cleaned.slice(1);
+  }
+  if (cleaned.indexOf("frontend/assets/") === 0) {
+    return cleaned.slice("frontend/".length);
+  }
+  if (cleaned.indexOf("/frontend/assets/") === 0) {
+    return cleaned.slice("/frontend/".length);
+  }
+  return cleaned;
+}
+
+function applyImageWithFallback(imgElement, imagePath, altText, category) {
+  if (!imgElement) {
+    return;
+  }
+  const fallbackUrl = getFallbackImageForCategory(category);
+  const resolvedUrl = resolveDestinationImageUrl(imagePath, category);
+
+  imgElement.alt = altText || "TripFlow destination image";
+  imgElement.decoding = "async";
+  imgElement.dataset.fallbackApplied = "";
+
+  imgElement.addEventListener("error", function () {
+    if (imgElement.dataset.fallbackApplied === "1") {
+      return;
+    }
+    imgElement.dataset.fallbackApplied = "1";
+    imgElement.src = fallbackUrl;
+  });
+
+  imgElement.src = resolvedUrl;
+}
+
+function mapApiPlaceToCatalogItem(apiPlace) {
+  const rawName = String(apiPlace.Place_Name || "").trim();
+  const rawSlug = String(apiPlace.slug || "").trim();
+  const fallbackMatch = TRIPFLOW_CATALOG.find(function (item) {
+    return (
+      (rawSlug && item.id === rawSlug) ||
+      (rawName && item.name.toLowerCase() === rawName.toLowerCase())
+    );
+  });
+
+  const placeName = rawName || (fallbackMatch && fallbackMatch.name) || "";
+  const placeType =
+    apiPlace.Place_Type === "Religious" || apiPlace.Place_Type === "Tourist"
+      ? apiPlace.Place_Type
+      : (fallbackMatch && fallbackMatch.category) || "Tourist";
+  const address =
+    String(apiPlace.Address || "").trim() ||
+    (fallbackMatch && fallbackMatch.address) ||
+    "";
+  const generatedSlug = placeName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const slug =
+    rawSlug || (fallbackMatch && fallbackMatch.id) || generatedSlug || "place";
+
+  const rawLat = apiPlace.Latitude;
+  const rawLng = apiPlace.Longitude;
+  const parsedLat =
+    rawLat !== null && rawLat !== undefined && rawLat !== ""
+      ? Number(rawLat)
+      : NaN;
+  const parsedLng =
+    rawLng !== null && rawLng !== undefined && rawLng !== ""
+      ? Number(rawLng)
+      : NaN;
+
+  return {
+    placeId: apiPlace.Place_ID || null,
+    id: slug,
+    name: placeName,
+    category: placeType,
+    city: (fallbackMatch && fallbackMatch.city) || formatCityFromAddress(address),
+    address: address,
+    image: resolveDestinationImageUrl(
+      apiPlace.image || (fallbackMatch && fallbackMatch.image),
+      placeType
+    ),
+    alt:
+      apiPlace.alt ||
+      (fallbackMatch && fallbackMatch.alt) ||
+      placeName + " (" + placeType + " destination)",
+    description:
+      (fallbackMatch && fallbackMatch.description) ||
+      placeType +
+        " destination in " +
+        (formatCityFromAddress(address) || "India") +
+        ".",
+    lat: Number.isFinite(parsedLat)
+      ? parsedLat
+      : fallbackMatch
+      ? fallbackMatch.lat
+      : null,
+    lng: Number.isFinite(parsedLng)
+      ? parsedLng
+      : fallbackMatch
+      ? fallbackMatch.lng
+      : null,
+  };
+}
+
+function deduplicateCatalog(items) {
+  const seenIds = new Set();
+  const seenNames = new Set();
+  const uniqueItems = [];
+
+  items.forEach(function (item) {
+    if (!item || !item.id || !item.name) {
+      return;
+    }
+    const idKey = item.id.toLowerCase();
+    const nameKey = item.name.toLowerCase();
+    if (seenIds.has(idKey) || seenNames.has(nameKey)) {
+      return;
+    }
+    seenIds.add(idKey);
+    seenNames.add(nameKey);
+    uniqueItems.push(item);
+  });
+
+  return uniqueItems;
 }
 
 function saveStoredSelectedPlaceIds(ids) {
@@ -908,7 +1067,10 @@ const destinationCatalogEl = document.getElementById("destinationCatalog");
 if (destinationCatalogEl) {
   const DEFAULT_ADMIN_MAX_DISTANCE_KM = 500;
   const ADMIN_LIMIT_STORAGE_KEY = "tripflow_admin_max_distance_km";
-  const TRIPFLOW_DESTINATIONS = TRIPFLOW_CATALOG;
+  let activePlannerCatalog = TRIPFLOW_CATALOG.slice();
+  let activeRecommendedTrip = DEFAULT_RECOMMENDED_TRIP;
+  let apiMaxDistanceKm = null;
+  let hasCatalogHydrated = false;
 
   // Reference city coordinates for offline demonstration estimates
   const DEMO_STARTING_CITIES = [
@@ -985,16 +1147,40 @@ if (destinationCatalogEl) {
   const summaryStartLocation = document.getElementById("summaryStartLocation");
   const summaryStopCount = document.getElementById("summaryStopCount");
   const summaryRouteList = document.getElementById("summaryRouteList");
+  const tripSaveStatus = document.getElementById("tripSaveStatus");
+  const confirmSaveTripBtn = document.getElementById("confirmSaveTripBtn");
+  const viewSavedTripLink = document.getElementById("viewSavedTripLink");
   const modifyTripBtn = document.getElementById("modifyTripBtn");
   const summaryResetBtn = document.getElementById("summaryResetBtn");
+  const tripMapCanvas = document.getElementById("tripMapCanvas");
+  const tripMapFallback = document.getElementById("tripMapFallback");
+  const tripMapStatusTag = document.getElementById("tripMapStatusTag");
 
-  // Planner State (loads any destinations selected on explore.html)
-  let selectedIds = loadStoredSelectedPlaceIds();
+  // Planner State (preserves raw IDs from Explore until API hydration completes)
+  let selectedIds = loadRawStoredSelectedPlaceIds();
   let activeCategory = "all";
   let hasCalculatedRoute = false;
+  let lastCalculatedRoute = null;
+  let lastCalculatedStartLocation = "";
+  let lastSavedRouteSignature = null;
+  let isSavingTrip = false;
+  let currentAuthUser = null;
+  let tripMapInstance = null;
+  let tripMapMarkers = [];
+  let tripMapPolyline = null;
+  let mapsBrowserAuthFailed = false;
+  let mapsBrowserMode = "unconfigured";
+  let mapsBrowserStatus = "unconfigured"; // unconfigured | loading | ready | error
 
-  // Reads administrator-configured max distance (defaults to 500 km)
+  // Reads administrator-configured max distance (API -> localStorage -> 500 km default)
   function getAdminDistanceLimitKm() {
+    if (
+      typeof apiMaxDistanceKm === "number" &&
+      Number.isFinite(apiMaxDistanceKm) &&
+      apiMaxDistanceKm > 0
+    ) {
+      return Math.round(apiMaxDistanceKm);
+    }
     try {
       const storedValue = window.localStorage.getItem(ADMIN_LIMIT_STORAGE_KEY);
       if (storedValue !== null) {
@@ -1026,14 +1212,35 @@ if (destinationCatalogEl) {
       : "Demo Data (No API Key)";
   }
 
+  function findPlannerPlace(idOrSlug) {
+    return activePlannerCatalog.find(function (place) {
+      return (
+        place.id === idOrSlug ||
+        (place.placeId !== null &&
+          place.placeId !== undefined &&
+          String(place.placeId) === String(idOrSlug))
+      );
+    });
+  }
+
   function getSelectedDestinations() {
     return selectedIds
       .map(function (id) {
-        return TRIPFLOW_DESTINATIONS.find(function (place) {
-          return place.id === id;
-        });
+        return findPlannerPlace(id);
       })
       .filter(Boolean);
+  }
+
+  function reconcileSelectedIdsWithCatalog() {
+    const validUnique = [];
+    selectedIds.forEach(function (id) {
+      const matched = findPlannerPlace(id);
+      if (matched && validUnique.indexOf(matched.id) === -1) {
+        validUnique.push(matched.id);
+      }
+    });
+    selectedIds = validUnique;
+    saveStoredSelectedPlaceIds(selectedIds);
   }
 
   function formatDurationMinutes(totalMinutes) {
@@ -1091,10 +1298,47 @@ if (destinationCatalogEl) {
     };
   }
 
-  // Builds a deterministic demonstration route using nearest-neighbor ordering
-  function calculateDemoRoute(startLocationText, selectedPlaces) {
+  // Checks whether selected stops constitute the fixed-order Manache 5 Ganpati trip
+  function isManache5Selection(selectedPlaces) {
+    const canonicalNames = activeRecommendedTrip.placeNames || [];
+    const titleLower = String(activeRecommendedTrip.title || "").toLowerCase();
+    if (titleLower.indexOf("manache 5") === -1 || canonicalNames.length < 2) {
+      return false;
+    }
+    if (selectedPlaces.length !== canonicalNames.length) {
+      return false;
+    }
+    const selectedSet = new Set(
+      selectedPlaces.map(function (place) {
+        return place.name.toLowerCase();
+      })
+    );
+    return canonicalNames.every(function (name) {
+      return selectedSet.has(name.toLowerCase());
+    });
+  }
+
+  function orderSelectedPlacesForFixedTrip(selectedPlaces) {
+    const canonicalLower = (activeRecommendedTrip.placeNames || []).map(
+      function (name) {
+        return name.toLowerCase();
+      }
+    );
+    return selectedPlaces.slice().sort(function (a, b) {
+      return (
+        canonicalLower.indexOf(a.name.toLowerCase()) -
+        canonicalLower.indexOf(b.name.toLowerCase())
+      );
+    });
+  }
+
+  // Builds a deterministic demonstration route (preserving fixed order for Manache 5)
+  function calculateDemoRoute(startLocationText, selectedPlaces, options) {
+    const preserveOrder = Boolean(options && options.preserveOrder);
     const startPoint = resolveDemoStartingPoint(startLocationText);
-    const remaining = selectedPlaces.slice();
+    const remaining = preserveOrder
+      ? orderSelectedPlacesForFixedTrip(selectedPlaces)
+      : selectedPlaces.slice();
     const legs = [];
     const ROAD_FACTOR = 1.28;
     const AVG_SPEED_KMH = 50;
@@ -1106,26 +1350,33 @@ if (destinationCatalogEl) {
     let totalMinutes = 0;
 
     while (remaining.length > 0) {
-      let nearestIndex = 0;
-      let shortestStraightKm = Infinity;
+      let nextIndex = 0;
+      let chosenStraightKm = calculateHaversineKm(
+        currentLat,
+        currentLng,
+        remaining[0].lat,
+        remaining[0].lng
+      );
 
-      for (let i = 0; i < remaining.length; i++) {
-        const dist = calculateHaversineKm(
-          currentLat,
-          currentLng,
-          remaining[i].lat,
-          remaining[i].lng
-        );
-        if (dist < shortestStraightKm) {
-          shortestStraightKm = dist;
-          nearestIndex = i;
+      if (!preserveOrder) {
+        for (let i = 1; i < remaining.length; i++) {
+          const dist = calculateHaversineKm(
+            currentLat,
+            currentLng,
+            remaining[i].lat,
+            remaining[i].lng
+          );
+          if (dist < chosenStraightKm) {
+            chosenStraightKm = dist;
+            nextIndex = i;
+          }
         }
       }
 
-      const nextPlace = remaining.splice(nearestIndex, 1)[0];
+      const nextPlace = remaining.splice(nextIndex, 1)[0];
       const legDistanceKm = Math.max(
         1,
-        Math.round(shortestStraightKm * ROAD_FACTOR)
+        Math.round(chosenStraightKm * ROAD_FACTOR)
       );
       const legMinutes = Math.max(
         10,
@@ -1158,21 +1409,102 @@ if (destinationCatalogEl) {
     };
   }
 
+  // Calls protected backend Google Maps route endpoint when authenticated
+  async function calculateBackendGoogleMapsRoute(
+    startLocationText,
+    selectedPlaces,
+    preserveOrder
+  ) {
+    const placeIds = selectedPlaces.map(function (place) {
+      return place.placeId;
+    });
+    const response = await fetch("/api/routes/calculate", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        starting_location: startLocationText,
+        place_ids: placeIds,
+        preserve_order: preserveOrder,
+      }),
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+    const data = contentType.includes("application/json")
+      ? await response.json()
+      : null;
+
+    if (!response.ok) {
+      const error = new Error(
+        (data && data.detail) ||
+          "Google Maps route service is currently unavailable."
+      );
+      error.status = response.status;
+      throw error;
+    }
+
+    const orderedStops = Array.isArray(data && data.ordered_stops)
+      ? data.ordered_stops
+      : [];
+    return {
+      source: "google-maps",
+      totalDistanceKm: data.total_distance_km,
+      totalMinutes: data.total_duration_minutes,
+      estimatedTime:
+        data.estimated_time ||
+        formatDurationMinutes(data.total_duration_minutes),
+      startCoordinates: data.start_coordinates || null,
+      overviewPolyline: data.overview_polyline || null,
+      orderedPlaceIds: data.ordered_place_ids || [],
+      legs: orderedStops.map(function (stop) {
+        return {
+          placeId: stop.Place_ID,
+          from: stop.from_location,
+          to: stop.Place_Name,
+          category: stop.Place_Type,
+          address: stop.Address,
+          lat: stop.Latitude,
+          lng: stop.Longitude,
+          distanceKm: stop.distance_km,
+          durationMinutes: stop.duration_minutes,
+        };
+      }),
+    };
+  }
+
   // Calculates route via Google Maps DirectionsService when SDK is configured
-  function calculateGoogleMapsRoute(startLocationText, selectedPlaces) {
+  function calculateGoogleMapsRoute(startLocationText, selectedPlaces, options) {
+    const preserveOrder = Boolean(options && options.preserveOrder);
+    const workingPlaces = preserveOrder
+      ? orderSelectedPlacesForFixedTrip(selectedPlaces)
+      : selectedPlaces.slice();
+
     return new Promise(function (resolve, reject) {
       const directionsService = new window.google.maps.DirectionsService();
-      const destinationPlace = selectedPlaces[selectedPlaces.length - 1];
-      const waypoints = selectedPlaces.slice(0, -1).map(function (place) {
-        return { location: place.address, stopover: true };
+      const destinationPlace = workingPlaces[workingPlaces.length - 1];
+      const intermediatePlaces = workingPlaces.slice(0, -1);
+      const waypoints = intermediatePlaces.map(function (place) {
+        const location =
+          typeof place.lat === "number" && typeof place.lng === "number"
+            ? { lat: place.lat, lng: place.lng }
+            : place.address;
+        return { location: location, stopover: true };
       });
+      const destinationLoc =
+        typeof destinationPlace.lat === "number" &&
+        typeof destinationPlace.lng === "number"
+          ? { lat: destinationPlace.lat, lng: destinationPlace.lng }
+          : destinationPlace.address;
 
+      const optimizeRequested = !preserveOrder && waypoints.length > 1;
       directionsService.route(
         {
           origin: startLocationText,
-          destination: destinationPlace.address,
+          destination: destinationLoc,
           waypoints: waypoints,
-          optimizeWaypoints: waypoints.length > 1,
+          optimizeWaypoints: optimizeRequested,
           travelMode: window.google.maps.TravelMode.DRIVING,
         },
         function (result, status) {
@@ -1184,12 +1516,35 @@ if (destinationCatalogEl) {
           const route = result.routes[0];
           let totalMeters = 0;
           let totalSeconds = 0;
-          const waypointOrder = route.waypoint_order || [];
-          const orderedStops = waypointOrder
-            .map(function (idx) {
-              return selectedPlaces[idx];
-            })
-            .concat([destinationPlace]);
+          const rawOrder = Array.isArray(route.waypoint_order)
+            ? route.waypoint_order
+            : [];
+          const hasValidPermutation =
+            optimizeRequested &&
+            rawOrder.length === intermediatePlaces.length &&
+            rawOrder.every(function (idx) {
+              return (
+                Number.isInteger(idx) &&
+                idx >= 0 &&
+                idx < intermediatePlaces.length
+              );
+            }) &&
+            new Set(rawOrder).size === intermediatePlaces.length;
+
+          const orderedIntermediates = hasValidPermutation
+            ? rawOrder.map(function (idx) {
+                return intermediatePlaces[idx];
+              })
+            : intermediatePlaces;
+          const orderedStops = orderedIntermediates.concat([destinationPlace]);
+
+          const firstStart =
+            route.legs && route.legs[0] && route.legs[0].start_location
+              ? {
+                  lat: route.legs[0].start_location.lat(),
+                  lng: route.legs[0].start_location.lng(),
+                }
+              : null;
 
           const legs = route.legs.map(function (leg, idx) {
             const meters = leg.distance ? leg.distance.value : 0;
@@ -1197,19 +1552,53 @@ if (destinationCatalogEl) {
             totalMeters += meters;
             totalSeconds += seconds;
             const stop = orderedStops[idx];
+            const endLat =
+              stop && typeof stop.lat === "number"
+                ? stop.lat
+                : leg.end_location
+                ? leg.end_location.lat()
+                : null;
+            const endLng =
+              stop && typeof stop.lng === "number"
+                ? stop.lng
+                : leg.end_location
+                ? leg.end_location.lng()
+                : null;
+
             return {
+              placeId: stop ? stop.placeId : null,
               from: idx === 0 ? startLocationText : orderedStops[idx - 1].name,
               to: stop ? stop.name : leg.end_address,
               category: stop ? stop.category : "",
-              distanceKm: Math.round(meters / 1000),
+              address: stop ? stop.address : leg.end_address,
+              lat: endLat,
+              lng: endLng,
+              distanceKm: Number((meters / 1000).toFixed(2)),
               durationMinutes: Math.round(seconds / 60),
             };
           });
 
+          const totalKm = Number((totalMeters / 1000).toFixed(2));
+          const totalMins = Math.round(totalSeconds / 60);
+          const encodedPolyline =
+            route.overview_polyline && typeof route.overview_polyline === "string"
+              ? route.overview_polyline
+              : route.overview_polyline && route.overview_polyline.points
+              ? route.overview_polyline.points
+              : null;
+
           resolve({
             source: "google-maps",
-            totalDistanceKm: Math.round(totalMeters / 1000),
-            totalMinutes: Math.round(totalSeconds / 60),
+            totalDistanceKm: totalKm,
+            totalMinutes: totalMins,
+            estimatedTime: formatDurationMinutes(totalMins),
+            startCoordinates: firstStart,
+            overviewPolyline: encodedPolyline,
+            orderedPlaceIds: orderedStops
+              .map(function (s) {
+                return s ? s.placeId : null;
+              })
+              .filter(Boolean),
             legs: legs,
           });
         }
@@ -1217,9 +1606,266 @@ if (destinationCatalogEl) {
     });
   }
 
+  function decodeGooglePolyline(encoded) {
+    if (!encoded || typeof encoded !== "string") {
+      return [];
+    }
+    const points = [];
+    let index = 0;
+    let lat = 0;
+    let lng = 0;
+
+    while (index < encoded.length) {
+      let result = 0;
+      let shift = 0;
+      let byteVal = 0;
+      do {
+        byteVal = encoded.charCodeAt(index++) - 63;
+        result |= (byteVal & 0x1f) << shift;
+        shift += 5;
+      } while (byteVal >= 0x20 && index < encoded.length);
+      const dLat = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+      lat += dLat;
+
+      result = 0;
+      shift = 0;
+      do {
+        byteVal = encoded.charCodeAt(index++) - 63;
+        result |= (byteVal & 0x1f) << shift;
+        shift += 5;
+      } while (byteVal >= 0x20 && index < encoded.length);
+      const dLng = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+      lng += dLng;
+
+      points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+    }
+    return points;
+  }
+
+  function setMapFallbackState(message, tagText, isError) {
+    if (!tripMapCanvas || !tripMapFallback || !tripMapStatusTag) {
+      return;
+    }
+    tripMapCanvas.hidden = true;
+    tripMapFallback.hidden = false;
+    tripMapFallback.textContent = message;
+    tripMapFallback.classList.toggle("is-error", Boolean(isError));
+    tripMapStatusTag.textContent = tagText;
+  }
+
+  function clearRenderedMapLayers() {
+    tripMapMarkers.forEach(function (marker) {
+      marker.setMap(null);
+    });
+    tripMapMarkers = [];
+    if (tripMapPolyline) {
+      tripMapPolyline.setMap(null);
+      tripMapPolyline = null;
+    }
+  }
+
+  function renderTripMap(startLocationText, routeData) {
+    if (!tripMapCanvas || !tripMapFallback || !tripMapStatusTag) {
+      return;
+    }
+
+    if (mapsBrowserAuthFailed || mapsBrowserStatus === "error") {
+      setMapFallbackState(
+        "Google Maps browser key is invalid or failed authentication. Verify the browser-restricted Maps JavaScript API key.",
+        "Map Key Invalid",
+        true
+      );
+      return;
+    }
+
+    if (mapsBrowserStatus === "unconfigured") {
+      setMapFallbackState(
+        "Interactive Google Map requires a browser-restricted Maps JavaScript API key configuration. Demo distance estimates remain clearly labelled above when available.",
+        "Map Key Not Set",
+        false
+      );
+      return;
+    }
+
+    if (
+      typeof window.google === "undefined" ||
+      !window.google.maps ||
+      typeof window.google.maps.Map !== "function"
+    ) {
+      setMapFallbackState(
+        "Loading interactive Google Map...",
+        "Loading Map",
+        false
+      );
+      return;
+    }
+
+    tripMapFallback.hidden = true;
+    tripMapCanvas.hidden = false;
+
+    if (!tripMapInstance) {
+      tripMapInstance = new window.google.maps.Map(tripMapCanvas, {
+        center: { lat: 18.5204, lng: 73.8567 },
+        zoom: 11,
+        mapTypeControl: false,
+        streetViewControl: false,
+      });
+    }
+
+    clearRenderedMapLayers();
+    const bounds = new window.google.maps.LatLngBounds();
+    const infoWindow = new window.google.maps.InfoWindow();
+    let plottedPoints = 0;
+
+    function attachMarkerPopup(marker, htmlText) {
+      marker.addListener("click", function () {
+        infoWindow.setContent(htmlText);
+        infoWindow.open(tripMapInstance, marker);
+      });
+    }
+
+    if (
+      routeData &&
+      routeData.source === "google-maps" &&
+      Array.isArray(routeData.legs)
+    ) {
+      if (
+        routeData.startCoordinates &&
+        typeof routeData.startCoordinates.lat === "number" &&
+        typeof routeData.startCoordinates.lng === "number"
+      ) {
+        const startMarker = new window.google.maps.Marker({
+          position: routeData.startCoordinates,
+          map: tripMapInstance,
+          label: "S",
+          title: "Start: " + (startLocationText || "Starting Location"),
+        });
+        attachMarkerPopup(
+          startMarker,
+          "<strong>Start:</strong> " +
+            String(startLocationText || "Starting Location").replace(/[<>&]/g, "")
+        );
+        tripMapMarkers.push(startMarker);
+        bounds.extend(routeData.startCoordinates);
+        plottedPoints += 1;
+      }
+
+      routeData.legs.forEach(function (leg, idx) {
+        if (typeof leg.lat === "number" && typeof leg.lng === "number") {
+          const pos = { lat: leg.lat, lng: leg.lng };
+          const stopMarker = new window.google.maps.Marker({
+            position: pos,
+            map: tripMapInstance,
+            label: String(idx + 1),
+            title: idx + 1 + ". " + leg.to,
+          });
+          const safeStop = String(leg.to || "").replace(/[<>&]/g, "");
+          const safeFrom = String(leg.from || "").replace(/[<>&]/g, "");
+          attachMarkerPopup(
+            stopMarker,
+            "<strong>Stop " +
+              (idx + 1) +
+              ": " +
+              safeStop +
+              "</strong><br>" +
+              leg.distanceKm +
+              " km from " +
+              safeFrom
+          );
+          tripMapMarkers.push(stopMarker);
+          bounds.extend(pos);
+          plottedPoints += 1;
+        }
+      });
+
+      const decodedPath = decodeGooglePolyline(routeData.overviewPolyline);
+      if (decodedPath.length > 1) {
+        tripMapPolyline = new window.google.maps.Polyline({
+          path: decodedPath,
+          geodesic: true,
+          strokeColor: "#0F4C81",
+          strokeOpacity: 0.9,
+          strokeWeight: 4,
+          map: tripMapInstance,
+        });
+        decodedPath.forEach(function (pt) {
+          bounds.extend(pt);
+        });
+        plottedPoints += decodedPath.length;
+      }
+
+      tripMapStatusTag.textContent =
+        mapsBrowserMode === "demo-key"
+          ? "Google Maps (Demo Key)"
+          : "Google Maps Route";
+    } else {
+      const selectedPlaces = getSelectedDestinations();
+      selectedPlaces.forEach(function (place, idx) {
+        if (typeof place.lat === "number" && typeof place.lng === "number") {
+          const pos = { lat: place.lat, lng: place.lng };
+          const stopMarker = new window.google.maps.Marker({
+            position: pos,
+            map: tripMapInstance,
+            label: String(idx + 1),
+            title: place.name,
+          });
+          tripMapMarkers.push(stopMarker);
+          bounds.extend(pos);
+          plottedPoints += 1;
+        }
+      });
+
+      tripMapStatusTag.textContent =
+        routeData && routeData.source === "demo"
+          ? "Demo Mode (No Route Line)"
+          : "Selected Stops Preview";
+    }
+
+    if (plottedPoints > 1) {
+      tripMapInstance.fitBounds(bounds);
+    } else if (plottedPoints === 1) {
+      tripMapInstance.setCenter(bounds.getCenter());
+      tripMapInstance.setZoom(13);
+    }
+  }
+
+  function invalidateSavedTripState() {
+    lastCalculatedRoute = null;
+    lastCalculatedStartLocation = "";
+    lastSavedRouteSignature = null;
+    if (tripSaveStatus) {
+      clearFormStatus(tripSaveStatus);
+    }
+    if (confirmSaveTripBtn) {
+      confirmSaveTripBtn.disabled = false;
+      confirmSaveTripBtn.textContent = "Confirm & Save Trip";
+    }
+    if (viewSavedTripLink) {
+      viewSavedTripLink.hidden = true;
+    }
+  }
+
+  function buildTripSignature(startLoc, routeData) {
+    if (!routeData || !Array.isArray(routeData.legs)) {
+      return "";
+    }
+    const stopKey = routeData.legs
+      .map(function (leg) {
+        return String(leg.placeId || leg.to);
+      })
+      .join(",");
+    return (
+      startLoc.trim().toLowerCase() +
+      "|" +
+      stopKey +
+      "|" +
+      String(routeData.totalDistanceKm)
+    );
+  }
+
   function renderCatalog() {
     const query = destinationSearchInput.value.trim().toLowerCase();
-    const filtered = TRIPFLOW_DESTINATIONS.filter(function (place) {
+    const filtered = activePlannerCatalog.filter(function (place) {
       const matchesCategory =
         activeCategory === "all" || place.category === activeCategory;
       const matchesSearch =
@@ -1235,7 +1881,7 @@ if (destinationCatalogEl) {
       "Showing " +
       filtered.length +
       " of " +
-      TRIPFLOW_DESTINATIONS.length +
+      activePlannerCatalog.length +
       " destinations";
 
     destinationCatalogEl.textContent = "";
@@ -1258,6 +1904,14 @@ if (destinationCatalogEl) {
       const top = document.createElement("div");
       top.className = "catalog-item-top";
 
+      const imageWrap = document.createElement("div");
+      imageWrap.className = "catalog-item-image-wrap";
+
+      const img = document.createElement("img");
+      img.className = "catalog-item-image";
+      applyImageWithFallback(img, place.image, place.alt, place.category);
+      imageWrap.appendChild(img);
+
       const badge = document.createElement("span");
       badge.className =
         "destination-type " +
@@ -1276,6 +1930,7 @@ if (destinationCatalogEl) {
       desc.className = "catalog-item-desc";
       desc.textContent = place.description;
 
+      top.appendChild(imageWrap);
       top.appendChild(badge);
       top.appendChild(title);
       top.appendChild(city);
@@ -1330,7 +1985,8 @@ if (destinationCatalogEl) {
 
       const sub = document.createElement("span");
       sub.className = "selected-stop-sub";
-      sub.textContent = place.category + " • " + place.city;
+      sub.textContent =
+        place.category + " • " + (place.city || formatCityFromAddress(place.address));
 
       meta.appendChild(name);
       meta.appendChild(sub);
@@ -1359,12 +2015,22 @@ if (destinationCatalogEl) {
       return;
     }
 
+    if (!findPlannerPlace(placeId)) {
+      return;
+    }
+
     selectedIds.push(placeId);
-    saveStoredSelectedPlaceIds(selectedIds);
+    if (hasCatalogHydrated) {
+      reconcileSelectedIdsWithCatalog();
+    } else {
+      saveStoredSelectedPlaceIds(selectedIds);
+    }
     selectedDestinationsError.textContent = "";
     clearFormStatus(plannerStatus);
+    invalidateSavedTripState();
     renderCatalog();
     renderSelectedDestinations();
+    renderTripMap(startLocationInput.value.trim(), null);
 
     if (hasCalculatedRoute && startLocationInput.value.trim() !== "") {
       runRouteCalculation();
@@ -1375,19 +2041,26 @@ if (destinationCatalogEl) {
     selectedIds = selectedIds.filter(function (id) {
       return id !== placeId;
     });
-    saveStoredSelectedPlaceIds(selectedIds);
+    if (hasCatalogHydrated) {
+      reconcileSelectedIdsWithCatalog();
+    } else {
+      saveStoredSelectedPlaceIds(selectedIds);
+    }
     selectedDestinationsError.textContent = "";
     clearFormStatus(plannerStatus);
+    invalidateSavedTripState();
     renderCatalog();
     renderSelectedDestinations();
 
-    if (selectedIds.length === 0) {
+    if (getSelectedDestinations().length === 0) {
       hasCalculatedRoute = false;
       summaryResults.hidden = true;
       summaryPlaceholder.hidden = false;
+      renderTripMap("", null);
       return;
     }
 
+    renderTripMap(startLocationInput.value.trim(), null);
     if (hasCalculatedRoute && startLocationInput.value.trim() !== "") {
       runRouteCalculation();
     }
@@ -1396,10 +2069,29 @@ if (destinationCatalogEl) {
   function renderTripSummary(startLocationText, selectedPlaces, routeData) {
     const adminLimitKm = getAdminDistanceLimitKm();
     const isWithinLimit = routeData.totalDistanceKm <= adminLimitKm;
-    const differenceKm = Math.abs(adminLimitKm - routeData.totalDistanceKm);
+    const differenceKm =
+      Math.round(Math.abs(adminLimitKm - routeData.totalDistanceKm) * 100) /
+      100;
 
     summaryPlaceholder.hidden = true;
     summaryResults.hidden = false;
+
+    lastCalculatedRoute = routeData;
+    lastCalculatedStartLocation = startLocationText;
+    if (tripSaveStatus) {
+      clearFormStatus(tripSaveStatus);
+    }
+    if (confirmSaveTripBtn) {
+      const sig = buildTripSignature(startLocationText, routeData);
+      const alreadySaved =
+        routeData.source === "google-maps" &&
+        lastSavedRouteSignature !== null &&
+        lastSavedRouteSignature === sig;
+      confirmSaveTripBtn.disabled = alreadySaved;
+      confirmSaveTripBtn.textContent = alreadySaved
+        ? "Trip Saved"
+        : "Confirm & Save Trip";
+    }
 
     // 1. Source Notice (Google Maps API vs. Demonstration Mode)
     calculationSourceNotice.textContent = "";
@@ -1481,6 +2173,8 @@ if (destinationCatalogEl) {
       li.appendChild(meta);
       summaryRouteList.appendChild(li);
     });
+
+    renderTripMap(startLocationText, routeData);
   }
 
   function runRouteCalculation() {
@@ -1517,36 +2211,124 @@ if (destinationCatalogEl) {
       return;
     }
 
+    invalidateSavedTripState();
     hasCalculatedRoute = true;
+    const preserveOrder = isManache5Selection(selectedPlaces);
+    const hasDatabasePlaceIds = selectedPlaces.every(function (place) {
+      return Number.isInteger(place.placeId) && place.placeId > 0;
+    });
 
-    if (isGoogleMapsReady()) {
+    function handleDemoFallbackWithNotice(noticePrefix) {
+      const missingDemoPlaces = selectedPlaces.filter(function (place) {
+        return typeof place.lat !== "number" || typeof place.lng !== "number";
+      });
+      if (missingDemoPlaces.length > 0) {
+        hasCalculatedRoute = false;
+        summaryResults.hidden = true;
+        summaryPlaceholder.hidden = false;
+        showFormStatus(
+          plannerStatus,
+          "error",
+          (noticePrefix ? noticePrefix + " " : "") +
+            "Offline demonstration coordinates are unavailable for: " +
+            missingDemoPlaces
+              .map(function (p) {
+                return p.name;
+              })
+              .join(", ") +
+            "."
+        );
+        return;
+      }
+
+      if (noticePrefix) {
+        showFormStatus(plannerStatus, "error", noticePrefix);
+      }
+      routeModeBadge.textContent = isGoogleMapsReady()
+        ? "Google Maps API Connected"
+        : "Demo Data (No API Key)";
+      const demoData = calculateDemoRoute(startLocationText, selectedPlaces, {
+        preserveOrder: preserveOrder,
+      });
+      renderTripSummary(startLocationText, selectedPlaces, demoData);
+    }
+
+    if (hasDatabasePlaceIds) {
       calculateRouteBtn.disabled = true;
       calculateRouteBtn.textContent = "Calculating...";
 
-      calculateGoogleMapsRoute(startLocationText, selectedPlaces)
+      calculateBackendGoogleMapsRoute(
+        startLocationText,
+        selectedPlaces,
+        preserveOrder
+      )
         .then(function (routeData) {
+          routeModeBadge.textContent = "Google Maps API Connected";
           renderTripSummary(startLocationText, selectedPlaces, routeData);
         })
         .catch(function (error) {
-          showFormStatus(
-            plannerStatus,
-            "error",
+          // Do not mask backend validation / max-distance rejections with Demo Mode
+          if (error && error.status === 400) {
+            hasCalculatedRoute = false;
+            summaryResults.hidden = true;
+            summaryPlaceholder.hidden = false;
+            showFormStatus(plannerStatus, "error", error.message);
+            return;
+          }
+
+          if (isGoogleMapsReady()) {
+            return calculateGoogleMapsRoute(startLocationText, selectedPlaces, {
+              preserveOrder: preserveOrder,
+            })
+              .then(function (sdkData) {
+                routeModeBadge.textContent = "Google Maps API Connected";
+                renderTripSummary(startLocationText, selectedPlaces, sdkData);
+              })
+              .catch(function (sdkErr) {
+                handleDemoFallbackWithNotice(
+                  sdkErr.message + " Showing demonstration estimates instead."
+                );
+              });
+          }
+
+          const notice =
+            error && (error.status === 401 || error.status === 403)
+              ? "Login as a user for live Google Maps calculation. Showing demonstration estimates instead."
+              : (error && error.message ? error.message + " " : "") +
+                "Showing demonstration estimates instead.";
+          handleDemoFallbackWithNotice(notice);
+        })
+        .finally(function () {
+          calculateRouteBtn.disabled = false;
+          calculateRouteBtn.textContent = "Calculate Route";
+        });
+    } else if (isGoogleMapsReady()) {
+      calculateRouteBtn.disabled = true;
+      calculateRouteBtn.textContent = "Calculating...";
+
+      calculateGoogleMapsRoute(startLocationText, selectedPlaces, {
+        preserveOrder: preserveOrder,
+      })
+        .then(function (routeData) {
+          routeModeBadge.textContent = "Google Maps API Connected";
+          renderTripSummary(startLocationText, selectedPlaces, routeData);
+        })
+        .catch(function (error) {
+          handleDemoFallbackWithNotice(
             error.message + " Showing demonstration estimates instead."
           );
-          const demoData = calculateDemoRoute(startLocationText, selectedPlaces);
-          renderTripSummary(startLocationText, selectedPlaces, demoData);
         })
         .finally(function () {
           calculateRouteBtn.disabled = false;
           calculateRouteBtn.textContent = "Calculate Route";
         });
     } else {
-      const demoData = calculateDemoRoute(startLocationText, selectedPlaces);
-      renderTripSummary(startLocationText, selectedPlaces, demoData);
+      handleDemoFallbackWithNotice("");
     }
   }
 
   function resetTripPlanner() {
+    invalidateSavedTripState();
     startLocationInput.value = "";
     clearFieldError(startLocationInput, startLocationError, false);
     destinationSearchInput.value = "";
@@ -1565,12 +2347,205 @@ if (destinationCatalogEl) {
     summaryPlaceholder.hidden = false;
     renderCatalog();
     renderSelectedDestinations();
+    renderTripMap("", null);
+  }
+
+  async function refreshCurrentAuthStatus() {
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      if (response.ok) {
+        currentAuthUser = await response.json();
+      }
+    } catch (error) {
+      currentAuthUser = null;
+    }
+    return currentAuthUser;
+  }
+
+  async function handleConfirmAndSaveTrip() {
+    if (!tripSaveStatus || !confirmSaveTripBtn) {
+      return;
+    }
+    clearFormStatus(tripSaveStatus);
+
+    const startLocationText = startLocationInput.value.trim();
+    const selectedPlaces = getSelectedDestinations();
+
+    if (startLocationText.length < 2) {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Please enter a valid starting location before saving your trip."
+      );
+      return;
+    }
+
+    if (selectedPlaces.length === 0) {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Please select at least one destination before saving your trip."
+      );
+      return;
+    }
+
+    if (!hasCalculatedRoute || !lastCalculatedRoute) {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Please calculate your route first before confirming and saving."
+      );
+      return;
+    }
+
+    if (lastCalculatedRoute.source !== "google-maps") {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Demonstration estimates cannot be saved as confirmed trips. Log in and calculate a genuine Google Maps route first."
+      );
+      return;
+    }
+
+    const adminLimitKm = getAdminDistanceLimitKm();
+    if (lastCalculatedRoute.totalDistanceKm > adminLimitKm) {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Cannot save trip: route distance (" +
+          lastCalculatedRoute.totalDistanceKm +
+          " km) exceeds the maximum limit of " +
+          adminLimitKm +
+          " km."
+      );
+      return;
+    }
+
+    const authInfo = await refreshCurrentAuthStatus();
+    if (!authInfo || !authInfo.authenticated || authInfo.role !== "user") {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Please log in with a normal user account to confirm and save trips."
+      );
+      return;
+    }
+
+    const stopsPayload = (lastCalculatedRoute.legs || []).map(function (leg) {
+      return {
+        Place_ID: leg.placeId,
+        Distance_From_Previous_Stop: Number(leg.distanceKm) || 0,
+      };
+    });
+
+    if (
+      stopsPayload.length === 0 ||
+      stopsPayload.some(function (stop) {
+        return !Number.isInteger(stop.Place_ID) || stop.Place_ID <= 0;
+      })
+    ) {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Destination IDs from the database are required to save this trip."
+      );
+      return;
+    }
+
+    const signature = buildTripSignature(
+      lastCalculatedStartLocation || startLocationText,
+      lastCalculatedRoute
+    );
+    if (isSavingTrip) {
+      return;
+    }
+    if (lastSavedRouteSignature && lastSavedRouteSignature === signature) {
+      showFormStatus(
+        tripSaveStatus,
+        "success",
+        "This calculated trip has already been saved to your account."
+      );
+      return;
+    }
+
+    isSavingTrip = true;
+    confirmSaveTripBtn.disabled = true;
+    confirmSaveTripBtn.textContent = "Saving Trip...";
+
+    try {
+      const response = await fetch("/api/trips", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          Starting_Location: lastCalculatedStartLocation || startLocationText,
+          Total_Distance_Km: lastCalculatedRoute.totalDistanceKm,
+          Estimated_Time:
+            lastCalculatedRoute.estimatedTime ||
+            formatDurationMinutes(lastCalculatedRoute.totalMinutes),
+          stops: stopsPayload,
+        }),
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await response.json()
+        : null;
+
+      if (!response.ok) {
+        showFormStatus(
+          tripSaveStatus,
+          "error",
+          (data && data.detail) || "Unable to save trip. Please try again."
+        );
+        confirmSaveTripBtn.disabled = false;
+        confirmSaveTripBtn.textContent = "Confirm & Save Trip";
+        return;
+      }
+
+      lastSavedRouteSignature = signature;
+      confirmSaveTripBtn.disabled = true;
+      confirmSaveTripBtn.textContent = "Trip Saved";
+      if (viewSavedTripLink) {
+        viewSavedTripLink.hidden = false;
+      }
+      const savedTripId = data && data.trip ? data.trip.Trip_ID : "";
+      showFormStatus(
+        tripSaveStatus,
+        "success",
+        (savedTripId ? "Trip #" + savedTripId + " confirmed and saved! " : "") +
+          "Saved " +
+          stopsPayload.length +
+          " stop(s) (" +
+          lastCalculatedRoute.totalDistanceKm +
+          " km, " +
+          (lastCalculatedRoute.estimatedTime ||
+            formatDurationMinutes(lastCalculatedRoute.totalMinutes)) +
+          ")."
+      );
+    } catch (error) {
+      showFormStatus(
+        tripSaveStatus,
+        "error",
+        "Unable to connect to the server to save your trip."
+      );
+      confirmSaveTripBtn.disabled = false;
+      confirmSaveTripBtn.textContent = "Confirm & Save Trip";
+    } finally {
+      isSavingTrip = false;
+    }
   }
 
   // Event Listeners
   startLocationInput.addEventListener("input", function () {
     clearFieldError(startLocationInput, startLocationError, false);
     clearFormStatus(plannerStatus);
+    invalidateSavedTripState();
   });
 
   destinationSearchInput.addEventListener("input", function () {
@@ -1588,6 +2563,9 @@ if (destinationCatalogEl) {
   });
 
   calculateRouteBtn.addEventListener("click", runRouteCalculation);
+  if (confirmSaveTripBtn) {
+    confirmSaveTripBtn.addEventListener("click", handleConfirmAndSaveTrip);
+  }
   resetTripBtn.addEventListener("click", resetTripPlanner);
   summaryResetBtn.addEventListener("click", resetTripPlanner);
 
@@ -1598,10 +2576,155 @@ if (destinationCatalogEl) {
     destinationSearchInput.focus();
   });
 
-  // Initial Render
+  async function loadPlannerPlacesFromApi() {
+    try {
+      const response = await fetch("/api/places", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("application/json")) {
+        hasCatalogHydrated = true;
+        reconcileSelectedIdsWithCatalog();
+        renderCatalog();
+        renderSelectedDestinations();
+        return;
+      }
+
+      const data = await response.json();
+      if (
+        data &&
+        typeof data.max_distance_km === "number" &&
+        Number.isFinite(data.max_distance_km) &&
+        data.max_distance_km > 0
+      ) {
+        apiMaxDistanceKm = Math.round(data.max_distance_km);
+      }
+
+      if (
+        data &&
+        data.recommended_trip &&
+        Array.isArray(data.recommended_trip.place_names)
+      ) {
+        activeRecommendedTrip = {
+          id: data.recommended_trip.id || DEFAULT_RECOMMENDED_TRIP.id,
+          title: data.recommended_trip.title || DEFAULT_RECOMMENDED_TRIP.title,
+          subtitle: data.recommended_trip.subtitle || "",
+          placeNames: data.recommended_trip.place_names,
+        };
+      }
+
+      if (data && Array.isArray(data.places) && data.places.length > 0) {
+        const mappedApiPlaces = deduplicateCatalog(
+          data.places.map(mapApiPlaceToCatalogItem)
+        );
+        if (mappedApiPlaces.length > 0) {
+          activePlannerCatalog = mappedApiPlaces;
+        }
+      }
+    } catch (error) {
+      // Retain static fallback catalog and default settings when API is unavailable
+    } finally {
+      hasCatalogHydrated = true;
+      reconcileSelectedIdsWithCatalog();
+      updateHeaderBadges();
+      renderCatalog();
+      renderSelectedDestinations();
+      if (
+        hasCalculatedRoute &&
+        startLocationInput.value.trim() !== "" &&
+        getSelectedDestinations().length > 0
+      ) {
+        runRouteCalculation();
+      }
+    }
+  }
+
+  async function loadBrowserMapConfig() {
+    if (!tripMapCanvas || !tripMapFallback || !tripMapStatusTag) {
+      return;
+    }
+    try {
+      const response = await fetch("/api/routes/map-config", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("application/json")) {
+        mapsBrowserStatus = "unconfigured";
+        renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+        return;
+      }
+
+      const config = await response.json();
+      if (!config || !config.enabled || !config.browser_api_key) {
+        mapsBrowserMode = "unconfigured";
+        mapsBrowserStatus = "unconfigured";
+        renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+        return;
+      }
+
+      mapsBrowserMode = config.mode || "browser-key";
+
+      if (
+        typeof window.google !== "undefined" &&
+        window.google.maps &&
+        typeof window.google.maps.Map === "function"
+      ) {
+        mapsBrowserStatus = "ready";
+        renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+        return;
+      }
+
+      mapsBrowserStatus = "loading";
+      renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+
+      window.gm_authFailure = function () {
+        mapsBrowserAuthFailed = true;
+        mapsBrowserStatus = "error";
+        renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+      };
+
+      const existingScript = document.getElementById("tripflowGoogleMapsSdk");
+      if (!existingScript) {
+        const sdkScript = document.createElement("script");
+        sdkScript.id = "tripflowGoogleMapsSdk";
+        sdkScript.async = true;
+        sdkScript.defer = true;
+        sdkScript.src =
+          "https://maps.googleapis.com/maps/api/js?key=" +
+          encodeURIComponent(config.browser_api_key);
+        sdkScript.addEventListener("load", function () {
+          if (!mapsBrowserAuthFailed) {
+            mapsBrowserStatus = "ready";
+            updateHeaderBadges();
+            renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+          }
+        });
+        sdkScript.addEventListener("error", function () {
+          mapsBrowserStatus = "error";
+          setMapFallbackState(
+            "Unable to load Google Maps JavaScript API. Check network connectivity or browser API key configuration.",
+            "Map Unavailable",
+            true
+          );
+        });
+        document.head.appendChild(sdkScript);
+      }
+    } catch (error) {
+      mapsBrowserStatus = "unconfigured";
+      renderTripMap(lastCalculatedStartLocation, lastCalculatedRoute);
+    }
+  }
+
+  // Initial render from static fallback, then hydrate from backend APIs
   updateHeaderBadges();
   renderCatalog();
   renderSelectedDestinations();
+  renderTripMap("", null);
+  refreshCurrentAuthStatus();
+  loadBrowserMapConfig();
+  loadPlannerPlacesFromApi();
 }
 
 /* ---------------------------------------------------------
@@ -1615,7 +2738,8 @@ if (destinationCatalogEl) {
 const exploreRecommendedGrid = document.getElementById("exploreRecommendedGrid");
 
 if (exploreRecommendedGrid) {
-  const recommendedTripConfig = DEFAULT_RECOMMENDED_TRIP;
+  let activeExploreCatalog = TRIPFLOW_CATALOG.slice();
+  let recommendedTripConfig = DEFAULT_RECOMMENDED_TRIP;
   const exploreRecommendedSection = document.getElementById(
     "exploreRecommendedSection"
   );
@@ -1652,15 +2776,65 @@ if (exploreRecommendedGrid) {
     "exploreDuplicateNotice"
   );
 
+  function findExplorePlace(placeId) {
+    return activeExploreCatalog.find(function (item) {
+      return item.id === placeId;
+    });
+  }
+
+  function formatCityFromAddress(address) {
+    const parts = String(address || "")
+      .split(",")
+      .map(function (part) {
+        return part.trim();
+      })
+      .filter(Boolean);
+    if (parts.length >= 3) {
+      return parts[parts.length - 3];
+    }
+    return parts[0] || "";
+  }
+
+  function mapApiPlaceToExploreItem(apiPlace) {
+    const fallbackMatch = TRIPFLOW_CATALOG.find(function (item) {
+      return (
+        item.id === apiPlace.slug ||
+        item.name.toLowerCase() === String(apiPlace.Place_Name || "").toLowerCase()
+      );
+    });
+
+    const placeName = apiPlace.Place_Name || (fallbackMatch && fallbackMatch.name) || "";
+    const placeType = apiPlace.Place_Type || (fallbackMatch && fallbackMatch.category) || "Tourist";
+    const address = apiPlace.Address || (fallbackMatch && fallbackMatch.address) || "";
+
+    return {
+      placeId: apiPlace.Place_ID,
+      id: apiPlace.slug || (fallbackMatch && fallbackMatch.id) || "",
+      name: placeName,
+      category: placeType,
+      city: (fallbackMatch && fallbackMatch.city) || formatCityFromAddress(address),
+      address: address,
+      image: resolveDestinationImageUrl(
+        apiPlace.image || (fallbackMatch && fallbackMatch.image),
+        placeType
+      ),
+      alt:
+        apiPlace.alt ||
+        (fallbackMatch && fallbackMatch.alt) ||
+        placeName + " (" + placeType + " destination)",
+      description:
+        (fallbackMatch && fallbackMatch.description) ||
+        placeType + " destination in " + (formatCityFromAddress(address) || "India") + ".",
+    };
+  }
+
   // Initialize from ?place= (homepage click) or sessionStorage
   const urlParams = new URLSearchParams(window.location.search);
   const preselectedSlug = urlParams.get("place");
   let exploreSelectedIds = [];
 
   if (preselectedSlug) {
-    const matchedPlace = TRIPFLOW_CATALOG.find(function (place) {
-      return place.id === preselectedSlug;
-    });
+    const matchedPlace = findExplorePlace(preselectedSlug);
     if (matchedPlace) {
       exploreSelectedIds = [matchedPlace.id];
       saveStoredSelectedPlaceIds(exploreSelectedIds);
@@ -1687,17 +2861,23 @@ if (exploreRecommendedGrid) {
         return exploreSelectedIds.indexOf(place.id) !== -1;
       });
 
+    const isManacheTrip =
+      recommendedTripConfig.title.toLowerCase().indexOf("manache 5") !== -1;
     addRecommendedTripBtn.disabled = allSelected;
     addRecommendedTripBtn.classList.toggle("added", allSelected);
-    addRecommendedTripBtn.textContent = allSelected
-      ? "Manache 5 Trip Added"
-      : "Add Manache 5 Trip";
+    if (isManacheTrip) {
+      addRecommendedTripBtn.textContent = allSelected
+        ? "Manache 5 Trip Added"
+        : "Add Manache 5 Trip";
+    } else {
+      addRecommendedTripBtn.textContent = allSelected
+        ? "Recommended Trip Added"
+        : "Add Recommended Trip";
+    }
   }
 
   function addPlaceToExploreTrip(placeId) {
-    const place = TRIPFLOW_CATALOG.find(function (item) {
-      return item.id === placeId;
-    });
+    const place = findExplorePlace(placeId);
     if (!place) {
       return;
     }
@@ -1716,7 +2896,10 @@ if (exploreRecommendedGrid) {
   }
 
   function addFullRecommendedTrip() {
-    const recommendedPlaces = getRecommendedTripPlaces(recommendedTripConfig);
+    const recommendedPlaces = getRecommendedTripPlaces(
+      recommendedTripConfig,
+      activeExploreCatalog
+    );
     let addedCount = 0;
 
     recommendedPlaces.forEach(function (place) {
@@ -1764,9 +2947,8 @@ if (exploreRecommendedGrid) {
     imageWrap.className = "destination-image-wrap";
 
     const img = document.createElement("img");
-    img.src = place.image;
-    img.alt = place.alt;
     img.className = "destination-image";
+    applyImageWithFallback(img, place.image, place.alt, place.category);
     imageWrap.appendChild(img);
 
     const body = document.createElement("div");
@@ -1845,7 +3027,10 @@ if (exploreRecommendedGrid) {
     const searchTerm = exploreSearchInput.value.trim().toLowerCase();
 
     // 1. Recommended places in exact traditional order
-    const allRecommended = getRecommendedTripPlaces(recommendedTripConfig);
+    const allRecommended = getRecommendedTripPlaces(
+      recommendedTripConfig,
+      activeExploreCatalog
+    );
     renderRecommendedTripBanner(allRecommended);
 
     const filteredRecommended = allRecommended.filter(function (place) {
@@ -1867,7 +3052,7 @@ if (exploreRecommendedGrid) {
     const maharashtraPlaces = [];
     const indiaPlaces = [];
 
-    TRIPFLOW_CATALOG.forEach(function (place) {
+    activeExploreCatalog.forEach(function (place) {
       if (!matchesExploreSearch(place, searchTerm)) {
         return;
       }
@@ -1913,9 +3098,7 @@ if (exploreRecommendedGrid) {
     }
 
     exploreSelectedIds.forEach(function (id, index) {
-      const place = TRIPFLOW_CATALOG.find(function (item) {
-        return item.id === id;
-      });
+      const place = findExplorePlace(id);
       if (!place) {
         return;
       }
@@ -1959,10 +3142,85 @@ if (exploreRecommendedGrid) {
     });
   }
 
+  async function loadExplorePlacesFromApi() {
+    try {
+      const response = await fetch("/api/places", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("application/json")) {
+        return;
+      }
+
+      const data = await response.json();
+      if (!data || !Array.isArray(data.places) || data.places.length === 0) {
+        return;
+      }
+
+      activeExploreCatalog = data.places.map(mapApiPlaceToExploreItem);
+
+      if (
+        data.recommended_trip &&
+        Array.isArray(data.recommended_trip.place_names)
+      ) {
+        recommendedTripConfig = {
+          id: data.recommended_trip.id || DEFAULT_RECOMMENDED_TRIP.id,
+          title: data.recommended_trip.title || DEFAULT_RECOMMENDED_TRIP.title,
+          subtitle: data.recommended_trip.subtitle || "",
+          placeNames: data.recommended_trip.place_names,
+        };
+      }
+
+      if (preselectedSlug && exploreSelectedIds.length === 0) {
+        const matched = findExplorePlace(preselectedSlug);
+        if (matched) {
+          exploreSelectedIds = [matched.id];
+          saveStoredSelectedPlaceIds(exploreSelectedIds);
+        }
+      }
+
+      renderExploreSections();
+      renderExploreSelectedPlaces();
+    } catch (error) {
+      // Keep static fallback catalog if backend API is unavailable
+    }
+  }
+
   addRecommendedTripBtn.addEventListener("click", addFullRecommendedTrip);
   exploreSearchInput.addEventListener("input", renderExploreSections);
 
-  // Initial render
+  // Initial render from static fallback, then hydrate from GET /api/places
   renderExploreSections();
   renderExploreSelectedPlaces();
+  loadExplorePlacesFromApi();
 }
+
+// Graceful fallback for static homepage destination and hero images
+document.querySelectorAll("img.destination-image, img.hero-photo").forEach(function (imgEl) {
+  if (imgEl.dataset.fallbackWired === "1") {
+    return;
+  }
+  imgEl.dataset.fallbackWired = "1";
+
+  const card = imgEl.closest(".destination-card");
+  const typeBadge = card ? card.querySelector(".destination-type") : null;
+  const category =
+    typeBadge && typeBadge.textContent.trim().toLowerCase() === "religious"
+      ? "Religious"
+      : "Tourist";
+  const fallbackUrl = getFallbackImageForCategory(category);
+
+  function applyStaticFallback() {
+    if (imgEl.dataset.fallbackApplied === "1") {
+      return;
+    }
+    imgEl.dataset.fallbackApplied = "1";
+    imgEl.src = fallbackUrl;
+  }
+
+  imgEl.addEventListener("error", applyStaticFallback);
+  if (imgEl.complete && imgEl.naturalWidth === 0) {
+    applyStaticFallback();
+  }
+});

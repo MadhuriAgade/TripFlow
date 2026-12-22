@@ -161,6 +161,108 @@
           </div>
 
           <!-- Registered Users Table (No Password_Hash, No Deletion) -->
+          <div class="planner-card admin-places-card">
+            <div class="planner-card-header planner-header-row">
+              <div>
+                <h2 class="planner-card-title">Manage Destinations</h2>
+                <p class="field-hint">
+                  Add new destinations or edit existing PLACE records and coordinates.
+                </p>
+              </div>
+              <span id="adminPlacesCountBadge" class="count-badge">0 destinations</span>
+            </div>
+
+            <div id="adminPlaceStatus" class="form-status" role="alert" aria-live="polite"></div>
+
+            <form id="adminPlaceForm" novalidate>
+              <div class="admin-grid">
+                <div>
+                  <div class="form-group">
+                    <label for="adminPlaceNameInput" class="form-label">Destination Name</label>
+                    <input
+                      type="text"
+                      id="adminPlaceNameInput"
+                      class="form-input"
+                      placeholder="e.g., Shaniwar Wada"
+                    >
+                  </div>
+
+                  <div class="form-group">
+                    <label for="adminPlaceTypeInput" class="form-label">Destination Type</label>
+                    <select id="adminPlaceTypeInput" class="form-input">
+                      <option value="Tourist">Tourist</option>
+                      <option value="Religious">Religious</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="form-group">
+                    <label for="adminPlaceAddressInput" class="form-label">Address (for Google Maps)</label>
+                    <input
+                      type="text"
+                      id="adminPlaceAddressInput"
+                      class="form-input"
+                      placeholder="e.g., Shaniwar Peth, Pune, Maharashtra 411030, India"
+                    >
+                  </div>
+
+                  <div class="admin-coord-grid">
+                    <div class="form-group">
+                      <label for="adminPlaceLatInput" class="form-label">Latitude (Optional)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        id="adminPlaceLatInput"
+                        class="form-input"
+                        placeholder="e.g., 18.5195"
+                      >
+                    </div>
+                    <div class="form-group">
+                      <label for="adminPlaceLngInput" class="form-label">Longitude (Optional)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        id="adminPlaceLngInput"
+                        class="form-input"
+                        placeholder="e.g., 73.8553"
+                      >
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="planner-actions">
+                <button type="submit" id="adminPlaceSubmitBtn" class="btn btn-primary">
+                  Add Destination
+                </button>
+                <button type="button" id="adminPlaceCancelBtn" class="btn btn-outline" hidden>
+                  Cancel Edit
+                </button>
+              </div>
+            </form>
+
+            <div class="admin-table-wrap" style="margin-top: 18px;">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Address</th>
+                    <th>Coordinates</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="adminPlacesTableBody">
+                  <tr>
+                    <td colspan="6">Loading destinations...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="planner-card admin-users-card">
             <div class="planner-card-header planner-header-row">
               <div>
