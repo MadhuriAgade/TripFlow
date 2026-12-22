@@ -29,6 +29,20 @@
   const adminUsersCountBadge = document.getElementById("adminUsersCountBadge");
   const adminUsersTableBody = document.getElementById("adminUsersTableBody");
 
+  const adminPlacesCountBadge = document.getElementById("adminPlacesCountBadge");
+  const adminPlaceStatus = document.getElementById("adminPlaceStatus");
+  const adminPlaceForm = document.getElementById("adminPlaceForm");
+  const adminPlaceNameInput = document.getElementById("adminPlaceNameInput");
+  const adminPlaceTypeInput = document.getElementById("adminPlaceTypeInput");
+  const adminPlaceAddressInput = document.getElementById("adminPlaceAddressInput");
+  const adminPlaceLatInput = document.getElementById("adminPlaceLatInput");
+  const adminPlaceLngInput = document.getElementById("adminPlaceLngInput");
+  const adminPlaceSubmitBtn = document.getElementById("adminPlaceSubmitBtn");
+  const adminPlaceCancelBtn = document.getElementById("adminPlaceCancelBtn");
+  const adminPlacesTableBody = document.getElementById("adminPlacesTableBody");
+
+  let editingPlaceId = null;
+
   function setStatus(element, type, message) {
     element.className = "form-status";
     if (type === "error") {
@@ -298,6 +312,219 @@
     }
   });
 
+  function resetPlaceForm() {
+    editingPlaceId = null;
+    if (adminPlaceForm) {
+      adminPlaceForm.reset();
+    }
+    if (adminPlaceSubmitBtn) {
+      adminPlaceSubmitBtn.textContent = "Add Destination";
+    }
+    if (adminPlaceCancelBtn) {
+      adminPlaceCancelBtn.hidden = true;
+    }
+  }
+
+  function startEditPlace(place) {
+    editingPlaceId = place.Place_ID;
+    adminPlaceNameInput.value = place.Place_Name || "";
+    adminPlaceTypeInput.value = place.Place_Type || "Tourist";
+    adminPlaceAddressInput.value = place.Address || "";
+    adminPlaceLatInput.value =
+      place.Latitude !== null && place.Latitude !== undefined
+        ? String(place.Latitude)
+        : "";
+    adminPlaceLngInput.value =
+      place.Longitude !== null && place.Longitude !== undefined
+        ? String(place.Longitude)
+        : "";
+    adminPlaceSubmitBtn.textContent = "Save Destination Changes";
+    adminPlaceCancelBtn.hidden = false;
+    clearStatus(adminPlaceStatus);
+    adminPlaceForm.scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function loadAdminPlaces() {
+    if (!adminPlacesTableBody) {
+      return;
+    }
+    try {
+      const response = await fetch("/api/admin/places", {
+        credentials: "same-origin",
+      });
+      if (response.status === 401 || response.status === 403) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      const data = await response.json();
+      if (!response.ok) {
+        setStatus(
+          adminPlaceStatus,
+          "error",
+          data.detail || "Unable to load destinations."
+        );
+        return;
+      }
+
+      const places = data.places || [];
+      adminPlacesCountBadge.textContent =
+        places.length + (places.length === 1 ? " destination" : " destinations");
+      adminPlacesTableBody.textContent = "";
+
+      if (places.length === 0) {
+        const emptyRow = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.textContent = "No destinations found in database.";
+        emptyRow.appendChild(td);
+        adminPlacesTableBody.appendChild(emptyRow);
+        return;
+      }
+
+      places.forEach(function (place) {
+        const row = document.createElement("tr");
+
+        const idCell = document.createElement("td");
+        idCell.textContent = String(place.Place_ID);
+
+        const nameCell = document.createElement("td");
+        nameCell.textContent = place.Place_Name;
+
+        const typeCell = document.createElement("td");
+        typeCell.textContent = place.Place_Type;
+
+        const addrCell = document.createElement("td");
+        addrCell.textContent = place.Address;
+
+        const coordCell = document.createElement("td");
+        coordCell.textContent =
+          place.Latitude !== null && place.Longitude !== null
+            ? place.Latitude + ", " + place.Longitude
+            : "Not Set";
+
+        const actionCell = document.createElement("td");
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-outline btn-sm";
+        editBtn.textContent = "Edit";
+        editBtn.addEventListener("click", function () {
+          startEditPlace(place);
+        });
+        actionCell.appendChild(editBtn);
+
+        row.appendChild(idCell);
+        row.appendChild(nameCell);
+        row.appendChild(typeCell);
+        row.appendChild(addrCell);
+        row.appendChild(coordCell);
+        row.appendChild(actionCell);
+        adminPlacesTableBody.appendChild(row);
+      });
+    } catch (error) {
+      adminPlacesTableBody.textContent = "";
+      const row = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.textContent = "Unable to load destination list.";
+      row.appendChild(td);
+      adminPlacesTableBody.appendChild(row);
+    }
+  }
+
+  if (adminPlaceCancelBtn) {
+    adminPlaceCancelBtn.addEventListener("click", function () {
+      resetPlaceForm();
+      clearStatus(adminPlaceStatus);
+    });
+  }
+
+  if (adminPlaceForm) {
+    adminPlaceForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      clearStatus(adminPlaceStatus);
+
+      const placeName = adminPlaceNameInput.value.trim();
+      const placeType = adminPlaceTypeInput.value;
+      const address = adminPlaceAddressInput.value.trim();
+      const rawLat = adminPlaceLatInput.value.trim();
+      const rawLng = adminPlaceLngInput.value.trim();
+
+      if (placeName.length < 2) {
+        setStatus(
+          adminPlaceStatus,
+          "error",
+          "Destination name must be at least 2 characters."
+        );
+        return;
+      }
+      if (address.length < 5) {
+        setStatus(
+          adminPlaceStatus,
+          "error",
+          "Address must be at least 5 characters."
+        );
+        return;
+      }
+      if ((rawLat === "") !== (rawLng === "")) {
+        setStatus(
+          adminPlaceStatus,
+          "error",
+          "Provide both Latitude and Longitude, or leave both empty."
+        );
+        return;
+      }
+
+      const payload = {
+        Place_Name: placeName,
+        Place_Type: placeType,
+        Address: address,
+        Latitude: rawLat !== "" ? Number(rawLat) : null,
+        Longitude: rawLng !== "" ? Number(rawLng) : null,
+      };
+
+      const isUpdating = editingPlaceId !== null;
+      const targetUrl = isUpdating
+        ? "/api/admin/places/" + editingPlaceId
+        : "/api/admin/places";
+      const targetMethod = isUpdating ? "PUT" : "POST";
+
+      try {
+        const response = await fetch(targetUrl, {
+          method: targetMethod,
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          setStatus(
+            adminPlaceStatus,
+            "error",
+            data.detail || "Unable to save destination."
+          );
+          return;
+        }
+
+        setStatus(
+          adminPlaceStatus,
+          "success",
+          data.message || "Destination saved successfully."
+        );
+        resetPlaceForm();
+        await loadAdminPlaces();
+        await loadDashboardData();
+      } catch (error) {
+        setStatus(
+          adminPlaceStatus,
+          "error",
+          "Network error while saving destination."
+        );
+      }
+    });
+  }
+
   adminLogoutBtn.addEventListener("click", async function () {
     try {
       await fetch("/api/auth/logout", {
@@ -313,6 +540,7 @@
     if (isAdmin) {
       loadDashboardData();
       loadRegisteredUsers();
+      loadAdminPlaces();
     }
   });
 })();

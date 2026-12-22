@@ -4,6 +4,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from mysql.connector import Error as MySQLError
 from pydantic import BaseModel
 
 from backend.db import get_db_connection
@@ -76,9 +77,11 @@ def register_user(payload: RegisterRequest):
             detail="Passwords do not match.",
         )
 
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
+    conn = None
+    cursor = None
     try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
         cursor.execute(
             "SELECT User_ID FROM `USER` WHERE Phone_Number = %s",
             (phone,),
@@ -97,9 +100,29 @@ def register_user(payload: RegisterRequest):
         )
         conn.commit()
         user_id = cursor.lastrowid
+    except HTTPException:
+        if conn is not None:
+            conn.rollback()
+        raise
+    except RuntimeError as exc:
+        if conn is not None:
+            conn.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database configuration is not set up yet.",
+        ) from exc
+    except MySQLError as exc:
+        if conn is not None:
+            conn.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to complete registration right now.",
+        ) from exc
     finally:
-        cursor.close()
-        conn.close()
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 
     return {
         "message": "Registration successful. Please login to continue.",
@@ -133,7 +156,13 @@ def login(payload: LoginRequest, request: Request, response: Response):
         admin_phone = os.getenv("ADMIN_PHONE", "").strip()
         admin_hash = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
 
-        if not admin_phone or not admin_hash:
+        if (
+            not admin_phone
+            or not admin_hash
+            or admin_phone.startswith("replace_with_")
+            or admin_hash.startswith("replace_with_")
+            or not admin_hash.startswith("$argon2")
+        ):
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Admin account is not configured on the server.",
@@ -172,17 +201,31 @@ def login(payload: LoginRequest, request: Request, response: Response):
         }
 
     # Standard User login via MySQL USER table
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
+    conn = None
+    cursor = None
     try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
         cursor.execute(
             "SELECT User_ID, Name, Phone_Number, Password_Hash FROM `USER` WHERE Phone_Number = %s",
             (phone,),
         )
         user = cursor.fetchone()
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database configuration is not set up yet.",
+        ) from exc
+    except MySQLError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to verify account right now.",
+        ) from exc
     finally:
-        cursor.close()
-        conn.close()
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 
     if not user or not verify_password(password, user["Password_Hash"]):
         raise HTTPException(
