@@ -834,10 +834,11 @@ const TRIPFLOW_CATALOG = [
   },
 ];
 
-function getRecommendedTripPlaces(recommendedConfig) {
+function getRecommendedTripPlaces(recommendedConfig, catalogList) {
+  const sourceCatalog = catalogList || TRIPFLOW_CATALOG;
   return recommendedConfig.placeNames
     .map(function (name) {
-      return TRIPFLOW_CATALOG.find(function (place) {
+      return sourceCatalog.find(function (place) {
         return place.name.toLowerCase() === name.toLowerCase();
       });
     })
@@ -862,7 +863,7 @@ function getDestinationRegion(place, recommendedConfig) {
   return "india";
 }
 
-function loadStoredSelectedPlaceIds() {
+function loadRawStoredSelectedPlaceIds() {
   try {
     const raw = window.sessionStorage.getItem(SELECTED_PLACES_STORAGE_KEY);
     if (!raw) {
@@ -872,19 +873,177 @@ function loadStoredSelectedPlaceIds() {
     if (!Array.isArray(parsed)) {
       return [];
     }
-    const uniqueValid = [];
+    const uniqueIds = [];
     parsed.forEach(function (id) {
-      const exists = TRIPFLOW_CATALOG.some(function (place) {
-        return place.id === id;
-      });
-      if (exists && uniqueValid.indexOf(id) === -1) {
-        uniqueValid.push(id);
+      if (typeof id === "string" && id.trim() !== "" && uniqueIds.indexOf(id) === -1) {
+        uniqueIds.push(id);
       }
     });
-    return uniqueValid;
+    return uniqueIds;
   } catch (error) {
     return [];
   }
+}
+
+function loadStoredSelectedPlaceIds(catalogList) {
+  const sourceCatalog = catalogList || TRIPFLOW_CATALOG;
+  const rawIds = loadRawStoredSelectedPlaceIds();
+  return rawIds.filter(function (id) {
+    return sourceCatalog.some(function (place) {
+      return place.id === id;
+    });
+  });
+}
+
+function formatCityFromAddress(address) {
+  const parts = String(address || "")
+    .split(",")
+    .map(function (part) {
+      return part.trim();
+    })
+    .filter(Boolean);
+  if (parts.length >= 3) {
+    return parts[parts.length - 3];
+  }
+  return parts[0] || "";
+}
+
+function getFallbackImageForCategory(category) {
+  return String(category || "").trim().toLowerCase() === "religious"
+    ? "assets/images/religious-destinations.svg"
+    : "assets/images/tourist-destinations.svg";
+}
+
+function resolveDestinationImageUrl(imagePath, category) {
+  const cleaned = String(imagePath || "").trim().replace(/\\/g, "/");
+  if (!cleaned) {
+    return getFallbackImageForCategory(category);
+  }
+  if (cleaned.indexOf("/assets/") === 0) {
+    return cleaned.slice(1);
+  }
+  if (cleaned.indexOf("frontend/assets/") === 0) {
+    return cleaned.slice("frontend/".length);
+  }
+  if (cleaned.indexOf("/frontend/assets/") === 0) {
+    return cleaned.slice("/frontend/".length);
+  }
+  return cleaned;
+}
+
+function applyImageWithFallback(imgElement, imagePath, altText, category) {
+  if (!imgElement) {
+    return;
+  }
+  const fallbackUrl = getFallbackImageForCategory(category);
+  const resolvedUrl = resolveDestinationImageUrl(imagePath, category);
+
+  imgElement.alt = altText || "TripFlow destination image";
+  imgElement.decoding = "async";
+  imgElement.dataset.fallbackApplied = "";
+
+  imgElement.addEventListener("error", function () {
+    if (imgElement.dataset.fallbackApplied === "1") {
+      return;
+    }
+    imgElement.dataset.fallbackApplied = "1";
+    imgElement.src = fallbackUrl;
+  });
+
+  imgElement.src = resolvedUrl;
+}
+
+function mapApiPlaceToCatalogItem(apiPlace) {
+  const rawName = String(apiPlace.Place_Name || "").trim();
+  const rawSlug = String(apiPlace.slug || "").trim();
+  const fallbackMatch = TRIPFLOW_CATALOG.find(function (item) {
+    return (
+      (rawSlug && item.id === rawSlug) ||
+      (rawName && item.name.toLowerCase() === rawName.toLowerCase())
+    );
+  });
+
+  const placeName = rawName || (fallbackMatch && fallbackMatch.name) || "";
+  const placeType =
+    apiPlace.Place_Type === "Religious" || apiPlace.Place_Type === "Tourist"
+      ? apiPlace.Place_Type
+      : (fallbackMatch && fallbackMatch.category) || "Tourist";
+  const address =
+    String(apiPlace.Address || "").trim() ||
+    (fallbackMatch && fallbackMatch.address) ||
+    "";
+  const generatedSlug = placeName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const slug =
+    rawSlug || (fallbackMatch && fallbackMatch.id) || generatedSlug || "place";
+
+  const rawLat = apiPlace.Latitude;
+  const rawLng = apiPlace.Longitude;
+  const parsedLat =
+    rawLat !== null && rawLat !== undefined && rawLat !== ""
+      ? Number(rawLat)
+      : NaN;
+  const parsedLng =
+    rawLng !== null && rawLng !== undefined && rawLng !== ""
+      ? Number(rawLng)
+      : NaN;
+
+  return {
+    placeId: apiPlace.Place_ID || null,
+    id: slug,
+    name: placeName,
+    category: placeType,
+    city: (fallbackMatch && fallbackMatch.city) || formatCityFromAddress(address),
+    address: address,
+    image: resolveDestinationImageUrl(
+      apiPlace.image || (fallbackMatch && fallbackMatch.image),
+      placeType
+    ),
+    alt:
+      apiPlace.alt ||
+      (fallbackMatch && fallbackMatch.alt) ||
+      placeName + " (" + placeType + " destination)",
+    description:
+      (fallbackMatch && fallbackMatch.description) ||
+      placeType +
+        " destination in " +
+        (formatCityFromAddress(address) || "India") +
+        ".",
+    lat: Number.isFinite(parsedLat)
+      ? parsedLat
+      : fallbackMatch
+      ? fallbackMatch.lat
+      : null,
+    lng: Number.isFinite(parsedLng)
+      ? parsedLng
+      : fallbackMatch
+      ? fallbackMatch.lng
+      : null,
+  };
+}
+
+function deduplicateCatalog(items) {
+  const seenIds = new Set();
+  const seenNames = new Set();
+  const uniqueItems = [];
+
+  items.forEach(function (item) {
+    if (!item || !item.id || !item.name) {
+      return;
+    }
+    const idKey = item.id.toLowerCase();
+    const nameKey = item.name.toLowerCase();
+    if (seenIds.has(idKey) || seenNames.has(nameKey)) {
+      return;
+    }
+    seenIds.add(idKey);
+    seenNames.add(nameKey);
+    uniqueItems.push(item);
+  });
+
+  return uniqueItems;
 }
 
 function saveStoredSelectedPlaceIds(ids) {
@@ -1615,7 +1774,8 @@ if (destinationCatalogEl) {
 const exploreRecommendedGrid = document.getElementById("exploreRecommendedGrid");
 
 if (exploreRecommendedGrid) {
-  const recommendedTripConfig = DEFAULT_RECOMMENDED_TRIP;
+  let activeExploreCatalog = TRIPFLOW_CATALOG.slice();
+  let recommendedTripConfig = DEFAULT_RECOMMENDED_TRIP;
   const exploreRecommendedSection = document.getElementById(
     "exploreRecommendedSection"
   );
@@ -1652,15 +1812,19 @@ if (exploreRecommendedGrid) {
     "exploreDuplicateNotice"
   );
 
+  function findExplorePlace(placeId) {
+    return activeExploreCatalog.find(function (item) {
+      return item.id === placeId;
+    });
+  }
+
   // Initialize from ?place= (homepage click) or sessionStorage
   const urlParams = new URLSearchParams(window.location.search);
   const preselectedSlug = urlParams.get("place");
   let exploreSelectedIds = [];
 
   if (preselectedSlug) {
-    const matchedPlace = TRIPFLOW_CATALOG.find(function (place) {
-      return place.id === preselectedSlug;
-    });
+    const matchedPlace = findExplorePlace(preselectedSlug);
     if (matchedPlace) {
       exploreSelectedIds = [matchedPlace.id];
       saveStoredSelectedPlaceIds(exploreSelectedIds);
@@ -1687,17 +1851,23 @@ if (exploreRecommendedGrid) {
         return exploreSelectedIds.indexOf(place.id) !== -1;
       });
 
+    const isManacheTrip =
+      recommendedTripConfig.title.toLowerCase().indexOf("manache 5") !== -1;
     addRecommendedTripBtn.disabled = allSelected;
     addRecommendedTripBtn.classList.toggle("added", allSelected);
-    addRecommendedTripBtn.textContent = allSelected
-      ? "Manache 5 Trip Added"
-      : "Add Manache 5 Trip";
+    if (isManacheTrip) {
+      addRecommendedTripBtn.textContent = allSelected
+        ? "Manache 5 Trip Added"
+        : "Add Manache 5 Trip";
+    } else {
+      addRecommendedTripBtn.textContent = allSelected
+        ? "Recommended Trip Added"
+        : "Add Recommended Trip";
+    }
   }
 
   function addPlaceToExploreTrip(placeId) {
-    const place = TRIPFLOW_CATALOG.find(function (item) {
-      return item.id === placeId;
-    });
+    const place = findExplorePlace(placeId);
     if (!place) {
       return;
     }
@@ -1716,7 +1886,10 @@ if (exploreRecommendedGrid) {
   }
 
   function addFullRecommendedTrip() {
-    const recommendedPlaces = getRecommendedTripPlaces(recommendedTripConfig);
+    const recommendedPlaces = getRecommendedTripPlaces(
+      recommendedTripConfig,
+      activeExploreCatalog
+    );
     let addedCount = 0;
 
     recommendedPlaces.forEach(function (place) {
@@ -1764,9 +1937,8 @@ if (exploreRecommendedGrid) {
     imageWrap.className = "destination-image-wrap";
 
     const img = document.createElement("img");
-    img.src = place.image;
-    img.alt = place.alt;
     img.className = "destination-image";
+    applyImageWithFallback(img, place.image, place.alt, place.category);
     imageWrap.appendChild(img);
 
     const body = document.createElement("div");
@@ -1845,7 +2017,10 @@ if (exploreRecommendedGrid) {
     const searchTerm = exploreSearchInput.value.trim().toLowerCase();
 
     // 1. Recommended places in exact traditional order
-    const allRecommended = getRecommendedTripPlaces(recommendedTripConfig);
+    const allRecommended = getRecommendedTripPlaces(
+      recommendedTripConfig,
+      activeExploreCatalog
+    );
     renderRecommendedTripBanner(allRecommended);
 
     const filteredRecommended = allRecommended.filter(function (place) {
@@ -1867,7 +2042,7 @@ if (exploreRecommendedGrid) {
     const maharashtraPlaces = [];
     const indiaPlaces = [];
 
-    TRIPFLOW_CATALOG.forEach(function (place) {
+    activeExploreCatalog.forEach(function (place) {
       if (!matchesExploreSearch(place, searchTerm)) {
         return;
       }
@@ -1913,9 +2088,7 @@ if (exploreRecommendedGrid) {
     }
 
     exploreSelectedIds.forEach(function (id, index) {
-      const place = TRIPFLOW_CATALOG.find(function (item) {
-        return item.id === id;
-      });
+      const place = findExplorePlace(id);
       if (!place) {
         return;
       }
@@ -1959,10 +2132,87 @@ if (exploreRecommendedGrid) {
     });
   }
 
+  async function loadExplorePlacesFromApi() {
+    try {
+      const response = await fetch("/api/places", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("application/json")) {
+        return;
+      }
+
+      const data = await response.json();
+      if (!data || !Array.isArray(data.places) || data.places.length === 0) {
+        return;
+      }
+
+      activeExploreCatalog = deduplicateCatalog(
+        data.places.map(mapApiPlaceToCatalogItem)
+      );
+
+      if (
+        data.recommended_trip &&
+        Array.isArray(data.recommended_trip.place_names)
+      ) {
+        recommendedTripConfig = {
+          id: data.recommended_trip.id || DEFAULT_RECOMMENDED_TRIP.id,
+          title: data.recommended_trip.title || DEFAULT_RECOMMENDED_TRIP.title,
+          subtitle: data.recommended_trip.subtitle || "",
+          placeNames: data.recommended_trip.place_names,
+        };
+      }
+
+      if (preselectedSlug && exploreSelectedIds.length === 0) {
+        const matched = findExplorePlace(preselectedSlug);
+        if (matched) {
+          exploreSelectedIds = [matched.id];
+          saveStoredSelectedPlaceIds(exploreSelectedIds);
+        }
+      }
+
+      renderExploreSections();
+      renderExploreSelectedPlaces();
+    } catch (error) {
+      // Keep static fallback catalog if backend API is unavailable
+    }
+  }
+
   addRecommendedTripBtn.addEventListener("click", addFullRecommendedTrip);
   exploreSearchInput.addEventListener("input", renderExploreSections);
 
-  // Initial render
+  // Initial render from static fallback, then hydrate from GET /api/places
   renderExploreSections();
   renderExploreSelectedPlaces();
+  loadExplorePlacesFromApi();
 }
+
+// Graceful fallback for static homepage destination and hero images
+document.querySelectorAll("img.destination-image, img.hero-photo").forEach(function (imgEl) {
+  if (imgEl.dataset.fallbackWired === "1") {
+    return;
+  }
+  imgEl.dataset.fallbackWired = "1";
+
+  const card = imgEl.closest(".destination-card");
+  const typeBadge = card ? card.querySelector(".destination-type") : null;
+  const category =
+    typeBadge && typeBadge.textContent.trim().toLowerCase() === "religious"
+      ? "Religious"
+      : "Tourist";
+  const fallbackUrl = getFallbackImageForCategory(category);
+
+  function applyStaticFallback() {
+    if (imgEl.dataset.fallbackApplied === "1") {
+      return;
+    }
+    imgEl.dataset.fallbackApplied = "1";
+    imgEl.src = fallbackUrl;
+  }
+
+  imgEl.addEventListener("error", applyStaticFallback);
+  if (imgEl.complete && imgEl.naturalWidth === 0) {
+    applyStaticFallback();
+  }
+});
