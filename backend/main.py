@@ -3,15 +3,12 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from backend.routes import admin, auth, places, routes, trips
+from backend.routes import admin, auth
 
 app = FastAPI(title="TripFlow Backend")
 
 app.include_router(auth.router)
 app.include_router(admin.router)
-app.include_router(places.router)
-app.include_router(routes.router)
-app.include_router(trips.router)
 
 
 @app.get("/api")

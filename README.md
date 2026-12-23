@@ -23,72 +23,35 @@ The system aims to:
 
 - Provide a platform where users can search for different tourist and religious places.
 - Allow users to select multiple destinations for a single trip.
-- Display important place details such as name, category, address, description, and photographs.
-- Integrate Google Maps to display interactive locations and calculate real driving distances and estimated travel times.
+- Display important place details such as name, address, location, opening and closing timings, description and photographs.
+- Integrate Google Maps to display locations and calculate distances and estimated travel times between selected destinations.
 - Allow the administrator to define the maximum permitted distance for a trip.
 - Automatically validate the total route distance against the administrator-defined limit.
-- Suggest an optimized visiting order for ordinary trips while preserving the traditional Manache 5 Ganpati order.
-- Display the complete route, total distance, estimated travel time, and interactive map.
-- Allow users to save, start, resume, mark stop arrivals on, and complete their trips.
-- Provide an admin panel to manage destination records, maximum permitted distance, and featured trips.
+- Suggest a suitable visiting order for the selected destinations.
+- Display the complete route, total distance and estimated travel time.
+- Allow users to save and modify their planned trips.
+- Provide an admin panel to manage place information and update the permitted distance whenever required.
 
 ## 3. Functional Modules Breakdown
 
 ### Module 1: User Registration & Login Management
 
-This module manages users and administrators accessing TripFlow.
+This module is responsible for managing users who want to access the TripFlow system.
 
-- New users register using their Full Name, 10-digit Phone Number, and Password (hashed with Argon2).
-- Users and Administrators log in through a unified login form using Phone Number and Password.
-- Server-side signed HttpOnly session cookies isolate user data (`USER` trips) and restrict Admin operations to the configured administrator account.
+- New users can register by providing the required details.
+- Registered users can log in using their email or username and password.
+- The system verifies the login details stored in the database.
+- Different types of users, such as normal users and administrators, are managed.
+- Normal users can search for places and plan trips.
+- Administrators get additional access to manage the system.
 
-### Module 2: Place Search, Catalogue & Trip Management
+### Module 2: Place Search & Details
 
-This module allows users to explore destinations, plan routes, and track trips.
+This module helps users search for tourist and religious places and view their important information.
 
-- Users search destinations across curated Pune, Maharashtra, and All-India catalogues loaded from MySQL (`PLACE` entity).
-- Google Maps (`Routes API v2` + `Maps JavaScript API`) calculates genuine driving routes, ETAs, numbered markers, and polylines.
-- Trips staying within the administrator distance limit can be saved (`TRIP` and `TRIP_PLACE`), started, resumed across browser reloads, marked arrived stop-by-stop, and completed.
-
-## 4. Database Structure
-
-Strictly four ER entities in MySQL 8.0 (`database/schema.sql` and `database/seed_places.sql`):
-
-1. `USER` (`User_ID`, `Name`, `Phone_Number`, `Password_Hash`)
-2. `PLACE` (`Place_ID`, `Place_Name`, `Place_Type`, `Address`, `Latitude`, `Longitude`)
-3. `TRIP` (`Trip_ID`, `User_ID`, `Starting_Location`, `Trip_Status`, `Total_Distance_Km`, `Estimated_Time`, `Created_At`, `Completed_At`)
-4. `TRIP_PLACE` (`Trip_Place_ID`, `Trip_ID`, `Place_ID`, `Stop_Order`, `Distance_From_Previous_Stop`, `Stop_Status`, `Arrived_At`)
-
-## 5. Local Setup & Installation
-
-### Prerequisites
-- Python 3.10+
-- MySQL 8.0 (or MySQL Workbench)
-- A Google Maps API key or no-cost Google Maps Demo Key (`GOOGLE_MAPS_DEMO_KEY`)
-
-### Step 1: Database Setup
-1. Create the database in MySQL:
-   ```sql
-   CREATE DATABASE IF NOT EXISTS tripflow;
-   ```
-2. Run `database/schema.sql` and then `database/seed_places.sql` in MySQL Workbench (if upgrading an older schema with existing tables, run `database/migrate_v2.sql`).
-
-### Step 2: Python Environment Setup
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-### Step 3: Environment Configuration (`.env`)
-Copy `.env.example` to `.env` in the project root and set:
-- MySQL credentials (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME=tripflow`)
-- `SESSION_SECRET` (random hex secret)
-- `ADMIN_PHONE` and `ADMIN_PASSWORD_HASH` (Argon2 hash)
-- `GOOGLE_MAPS_DEMO_KEY` (for single-key Maps JS + Routes API v2 prototyping) **or** separate `GOOGLE_MAPS_API_KEY` + `GOOGLE_MAPS_BROWSER_KEY`
-
-### Step 4: Run the Application
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
-Open `http://127.0.0.1:8000/` in your browser.
-
+- Users can search for a particular place.
+- Users can view the name and address of a place.
+- The system displays the geographical location of selected places.
+- Users can view opening and closing timings.
+- Place descriptions and photographs are displayed.
+- Google Maps integration is used to

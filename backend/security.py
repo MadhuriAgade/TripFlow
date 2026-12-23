@@ -4,7 +4,6 @@ import hmac
 import json
 import os
 import time
-from pathlib import Path
 from typing import Optional
 
 from argon2 import PasswordHasher
@@ -12,8 +11,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request, status
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(dotenv_path=PROJECT_ROOT / ".env", interpolate=False)
+load_dotenv()
 
 SESSION_COOKIE_NAME = "tripflow_session"
 SESSION_DURATION_SECONDS = 7200  # 2 hours
