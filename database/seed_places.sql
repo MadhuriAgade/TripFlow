@@ -1,7 +1,7 @@
 -- TripFlow Destination Seed Data for PLACE Entity (Idempotent / Safe to Re-run)
 -- Matches the 4-entity ER schema in database/schema.sql (Place_ID, Place_Name, Place_Type, Address)
 
-USE tripflow_db;
+USE tripflow;
 
 -- A. Admin-Preferred Recommended Trip: Manache 5 Ganpati, Pune (Traditional Order 1-5)
 INSERT INTO PLACE (Place_Name, Place_Type, Address)

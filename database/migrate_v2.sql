@@ -1,0 +1,95 @@
+-- TripFlow Safe Non-Destructive Schema Migration (v2)
+-- Target: MySQL 8.0 (existing tripflow database)
+-- Strictly preserves the 4 ER tables: USER, PLACE, TRIP, TRIP_PLACE.
+-- Safe to re-run: checks INFORMATION_SCHEMA before adding columns/constraints.
+-- Does NOT drop tables, truncate data, or overwrite existing USER/PLACE/TRIP rows.
+
+USE tripflow;
+
+DROP PROCEDURE IF EXISTS sp_tripflow_migrate_v2;
+
+DELIMITER $$
+CREATE PROCEDURE sp_tripflow_migrate_v2()
+BEGIN
+  -- 1. Extend PLACE with nullable Latitude and Longitude
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PLACE' AND COLUMN_NAME = 'Latitude'
+  ) THEN
+    ALTER TABLE PLACE ADD COLUMN Latitude DECIMAL(10, 7) NULL AFTER Address;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PLACE' AND COLUMN_NAME = 'Longitude'
+  ) THEN
+    ALTER TABLE PLACE ADD COLUMN Longitude DECIMAL(10, 7) NULL AFTER Latitude;
+  END IF;
+
+  -- 2. Extend TRIP with Trip_Status, Created_At, and Completed_At
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP' AND COLUMN_NAME = 'Trip_Status'
+  ) THEN
+    ALTER TABLE TRIP
+      ADD COLUMN Trip_Status ENUM('Upcoming', 'In_Progress', 'Completed') NOT NULL DEFAULT 'Upcoming'
+      AFTER Starting_Location;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP' AND COLUMN_NAME = 'Created_At'
+  ) THEN
+    ALTER TABLE TRIP
+      ADD COLUMN Created_At TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      AFTER Estimated_Time;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP' AND COLUMN_NAME = 'Completed_At'
+  ) THEN
+    ALTER TABLE TRIP
+      ADD COLUMN Completed_At TIMESTAMP NULL
+      AFTER Created_At;
+  END IF;
+
+  -- 3. Extend TRIP_PLACE with unique pair constraint, Trip_Place_ID PK, Stop_Status, and Arrived_At
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP_PLACE' AND CONSTRAINT_NAME = 'uq_trip_place_pair'
+  ) THEN
+    ALTER TABLE TRIP_PLACE ADD CONSTRAINT uq_trip_place_pair UNIQUE (Trip_ID, Place_ID);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP_PLACE' AND COLUMN_NAME = 'Trip_Place_ID'
+  ) THEN
+    ALTER TABLE TRIP_PLACE
+      DROP PRIMARY KEY,
+      ADD COLUMN Trip_Place_ID INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP_PLACE' AND COLUMN_NAME = 'Stop_Status'
+  ) THEN
+    ALTER TABLE TRIP_PLACE
+      ADD COLUMN Stop_Status ENUM('Pending', 'Arrived') NOT NULL DEFAULT 'Pending'
+      AFTER Distance_From_Previous_Stop;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP_PLACE' AND COLUMN_NAME = 'Arrived_At'
+  ) THEN
+    ALTER TABLE TRIP_PLACE
+      ADD COLUMN Arrived_At TIMESTAMP NULL
+      AFTER Stop_Status;
+  END IF;
+END$$
+DELIMITER ;
+
+CALL sp_tripflow_migrate_v2();
+DROP PROCEDURE IF EXISTS sp_tripflow_migrate_v2;
