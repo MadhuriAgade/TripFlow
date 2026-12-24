@@ -221,6 +221,40 @@ def login(payload: LoginRequest, request: Request, response: Response):
             "name": "Administrator",
             "redirect_url": "admin.html",
         }
+# Automatically detect Admin credentials even if User login is selected.
+    admin_phone = os.getenv("ADMIN_PHONE", "").strip()
+    admin_hash = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
+
+    if (
+        admin_phone
+        and admin_hash.startswith("$argon2")
+        and not admin_phone.startswith("replace_with_")
+        and not admin_hash.startswith("replace_with_")
+        and hmac.compare_digest(phone, admin_phone)
+        and verify_password(password, admin_hash)
+    ):
+        try:
+            token = create_session_token(
+                {
+                    "role": "admin",
+                    "sub": "admin",
+                    "name": "Administrator",
+                    "phone": admin_phone,
+                }
+            )
+        except RuntimeError:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Server session configuration error.",
+            )
+
+        _set_session_cookie(response, request, token)
+        return {
+            "message": "Admin login successful.",
+            "role": "admin",
+            "name": "Administrator",
+            "redirect_url": "admin.html",
+        }
 
     # Standard User login via MySQL USER table
     conn = None
