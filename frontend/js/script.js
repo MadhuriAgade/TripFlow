@@ -73,6 +73,28 @@ if (loginForm) {
   const phoneError = document.getElementById("loginPhoneError");
   const passwordError = document.getElementById("loginPasswordError");
   const loginStatus = document.getElementById("loginStatus");
+  const registerLinkBlock = document.getElementById("registerLinkBlock");
+  const adminLoginHint = document.getElementById("adminLoginHint");
+  const accountTypeRadios = loginForm.querySelectorAll('input[name="accountType"]');
+
+  function syncLoginModeHint() {
+    const checked = loginForm.querySelector('input[name="accountType"]:checked');
+    const isAdminMode = Boolean(checked && checked.value === "admin");
+    if (registerLinkBlock) {
+      registerLinkBlock.hidden = isAdminMode;
+    }
+    if (adminLoginHint) {
+      adminLoginHint.hidden = !isAdminMode;
+    }
+  }
+
+  accountTypeRadios.forEach(function (radio) {
+    radio.addEventListener("change", function () {
+      syncLoginModeHint();
+      clearFormStatus(loginStatus);
+    });
+  });
+  syncLoginModeHint();
 
   setupPasswordToggle(
     passwordInput,
@@ -180,9 +202,16 @@ if (loginForm) {
         "success",
         data.message || "Login successful. Redirecting..."
       );
-      const targetPage =
-        data.redirect_url ||
-        (accountType === "admin" ? "admin.html" : "planner.html");
+      let targetPage = "dashboard.html";
+      if (data.role === "admin") {
+        targetPage = "admin.html";
+      } else {
+        const queuedPlaces = loadRawStoredSelectedPlaceIds();
+        targetPage =
+          queuedPlaces.length > 0
+            ? "planner.html"
+            : data.redirect_url || "dashboard.html";
+      }
       window.location.href = targetPage;
     } catch (error) {
       showFormStatus(
