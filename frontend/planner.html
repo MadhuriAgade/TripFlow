@@ -17,9 +17,9 @@
 
       <nav class="nav-links" aria-label="Main Navigation">
         <a href="index.html" class="nav-link">Home</a>
-        <a href="index.html#about" class="nav-link">About</a>
-        <a href="index.html#how-it-works" class="nav-link">How It Works</a>
+        <a href="explore.html" class="nav-link">Explore</a>
         <a href="planner.html" class="nav-link active">Trip Planner</a>
+        <a href="dashboard.html" class="nav-link">My Trips</a>
         <a href="login.html" class="nav-link">Login</a>
         <a href="register.html" class="nav-link nav-btn">Register</a>
       </nav>
@@ -88,6 +88,12 @@
               <p class="field-hint">
                 Common demo cities: Pune, Mumbai, Nashik, Chhatrapati Sambhajinagar, Kolhapur.
               </p>
+              <div class="planner-actions planner-gps-row">
+                <button type="button" id="useCurrentLocationBtn" class="btn btn-outline btn-sm">
+                  Use My Current Location
+                </button>
+                <span id="currentLocationStatus" class="field-hint"></span>
+              </div>
               <span id="startLocationError" class="error-message"></span>
             </div>
           </div>
@@ -142,6 +148,23 @@
             </div>
 
             <span id="selectedDestinationsError" class="error-message"></span>
+
+            <div class="admin-coord-grid" style="margin-top: 12px;">
+              <div class="form-group">
+                <label for="travelModeSelect" class="form-label">Travel Mode</label>
+                <select id="travelModeSelect" class="form-input">
+                  <option value="DRIVE" selected>Driving (Google Routes)</option>
+                  <option value="WALK">Walking (Google Routes)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="routePreferenceSelect" class="form-label">Route Priority</label>
+                <select id="routePreferenceSelect" class="form-input">
+                  <option value="fastest" selected>Fastest Route (Lowest Travel Time)</option>
+                  <option value="shortest">Shortest Distance (Minimum km)</option>
+                </select>
+              </div>
+            </div>
 
             <div class="planner-actions">
               <button type="button" id="calculateRouteBtn" class="btn btn-primary">
@@ -217,20 +240,42 @@
                 <ol id="summaryRouteList" class="route-order-list"></ol>
               </div>
 
-              <!-- Prototype Persistence Note -->
-              <p class="field-hint">
-                <strong>Note:</strong> Trips are validated in your browser only and are not
-                permanently saved yet because backend/database integration is not connected.
+              <!-- Trip Save & Start Status -->
+              <div id="tripSaveStatus" class="form-status" role="status" aria-live="polite"></div>
+
+              <p id="saveEligibilityHint" class="field-hint">
+                Trips calculated with genuine Google Maps routes within the distance limit can be confirmed, saved, and started.
               </p>
 
               <!-- Summary Actions -->
               <div class="planner-actions">
-                <button type="button" id="modifyTripBtn" class="btn btn-primary">
+                <button type="button" id="confirmSaveTripBtn" class="btn btn-primary">
+                  Confirm &amp; Save Trip
+                </button>
+                <button type="button" id="startSavedTripBtn" class="btn btn-primary" hidden>
+                  Start Trip
+                </button>
+                <a href="dashboard.html" id="viewSavedTripLink" class="btn btn-outline" hidden>
+                  Open My Trips
+                </a>
+                <button type="button" id="modifyTripBtn" class="btn btn-outline">
                   Modify Destinations
                 </button>
                 <button type="button" id="summaryResetBtn" class="btn btn-outline">
                   Reset Trip
                 </button>
+              </div>
+            </div>
+
+            <!-- Interactive Embedded Google Map -->
+            <div id="tripMapSection" class="trip-map-section">
+              <div class="trip-map-header">
+                <h3 class="route-order-heading">Interactive Route Map</h3>
+                <span id="tripMapStatusTag" class="map-status-tag">Configuration Required</span>
+              </div>
+              <div id="tripMapCanvas" class="trip-map-canvas" hidden></div>
+              <div id="tripMapFallback" class="trip-map-fallback" role="status" aria-live="polite">
+                Interactive Google Map requires a browser-restricted Maps JavaScript API key configuration. Demo distance estimates remain clearly labelled above when available.
               </div>
             </div>
           </div>
@@ -254,16 +299,16 @@
 
       <nav class="footer-links" aria-label="Footer Navigation">
         <a href="index.html">Home</a>
-        <a href="index.html#about">About</a>
-        <a href="index.html#how-it-works">How It Works</a>
+        <a href="explore.html">Explore</a>
         <a href="planner.html">Trip Planner</a>
+        <a href="dashboard.html">My Trips</a>
         <a href="login.html">Login</a>
         <a href="register.html">Register</a>
       </nav>
     </div>
 
     <div class="container footer-bottom">
-      <p class="footer-note">MCA First-Year College Project &bull; TripFlow</p>
+      <p class="footer-note">&copy; TripFlow</p>
     </div>
   </footer>
 

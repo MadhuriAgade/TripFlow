@@ -53,6 +53,34 @@ BEGIN
       ADD COLUMN Completed_At TIMESTAMP NULL
       AFTER Created_At;
   END IF;
+    -- 2.1. Extend TRIP with application rating fields
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP' AND COLUMN_NAME = 'App_Rating'
+  ) THEN
+    ALTER TABLE TRIP
+      ADD COLUMN App_Rating TINYINT NULL
+      AFTER Completed_At;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP' AND COLUMN_NAME = 'Rated_At'
+  ) THEN
+    ALTER TABLE TRIP
+      ADD COLUMN Rated_At TIMESTAMP NULL
+      AFTER App_Rating;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TRIP'
+      AND CONSTRAINT_NAME = 'chk_trip_app_rating'
+  ) THEN
+    ALTER TABLE TRIP
+      ADD CONSTRAINT chk_trip_app_rating
+      CHECK (App_Rating IS NULL OR App_Rating BETWEEN 1 AND 5);
+  END IF;
 
   -- 3. Extend TRIP_PLACE with unique pair constraint, Trip_Place_ID PK, Stop_Status, and Arrived_At
   IF NOT EXISTS (

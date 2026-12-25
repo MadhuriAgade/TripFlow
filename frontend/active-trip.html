@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Active Trip Navigation | TripFlow</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Header & Navigation Bar -->
+  <header class="site-header">
+    <div class="container navbar">
+      <a href="index.html" class="brand">
+        <img src="assets/images/tripflow-logo.svg" alt="TripFlow Logo" class="brand-logo">
+        <span class="brand-name">TripFlow</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="explore.html" class="nav-link">Explore</a>
+        <a href="planner.html" class="nav-link">Trip Planner</a>
+        <a href="dashboard.html" class="nav-link active">My Trips</a>
+        <button type="button" id="activeLogoutBtn" class="btn btn-outline btn-sm">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Auth Gate Notice -->
+    <section class="admin-auth-gate" id="activeAuthGate">
+      <div class="container">
+        <div id="activeAuthNotice" class="prototype-notice">
+          Loading active trip navigation...
+        </div>
+        <div id="activeAuthLinks" class="planner-actions" style="margin-top: 14px;" hidden>
+          <a href="login.html" class="btn btn-primary">Login to Your Account</a>
+          <a href="dashboard.html" class="btn btn-outline">Open My Trips</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Navigation & Completion Workspace -->
+    <div id="activeWorkspace" hidden>
+      <!-- Banner -->
+      <section class="planner-banner">
+        <div class="container planner-banner-inner">
+          <div>
+            <h1 class="planner-title" id="activeTripTitle">Active Trip Navigation</h1>
+            <p class="planner-subtitle" id="activeTripSubtitle">
+              Track your live GPS location, follow remaining destinations on Google Maps, and mark arrivals.
+            </p>
+          </div>
+          <div class="planner-meta-pills">
+            <div class="meta-pill">
+              <span class="meta-pill-label">Trip Progress</span>
+              <strong id="activeProgressPill" class="meta-pill-value">0 of 0 completed</strong>
+            </div>
+            <a href="dashboard.html" class="btn btn-outline">Back to My Trips</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="admin-section">
+        <div class="container">
+          <div id="activeGlobalStatus" class="form-status" role="alert" aria-live="polite"></div>
+
+          <!-- Completion Thank You + App Rating Card (Shown when Trip_Status == Completed) -->
+          <div id="completionScreenCard" class="completion-banner" hidden>
+            <span class="recommended-badge">Trip Completed</span>
+            <h2 class="completion-title">Thank You for Visiting with TripFlow!</h2>
+            <p id="completionSummaryText" class="completion-text"></p>
+            <ul id="completionStopsList" class="recommended-stops-pills" style="margin: 12px 0;"></ul>
+
+            <!-- App Rating Section -->
+            <div class="rating-box" id="appRatingBox">
+              <h3 class="rating-heading">How Was Your TripFlow Experience?</h3>
+              <p id="appRatingHelper" class="field-hint">
+                Select a 1 to 5 star rating for the TripFlow application.
+              </p>
+
+              <div id="ratingStarsGroup" class="rating-stars-group" role="group" aria-label="Rate TripFlow 1 to 5 stars">
+                <button type="button" class="rating-star-btn" data-rating="1">1 ★</button>
+                <button type="button" class="rating-star-btn" data-rating="2">2 ★</button>
+                <button type="button" class="rating-star-btn" data-rating="3">3 ★</button>
+                <button type="button" class="rating-star-btn" data-rating="4">4 ★</button>
+                <button type="button" class="rating-star-btn" data-rating="5">5 ★</button>
+              </div>
+
+              <div id="ratingStatus" class="form-status" role="status" aria-live="polite"></div>
+
+              <div class="planner-actions">
+                <button type="button" id="submitRatingBtn" class="btn btn-primary" disabled>
+                  Submit Rating
+                </button>
+                <a href="dashboard.html" class="btn btn-outline">Return to My Trips</a>
+                <a href="explore.html" class="btn btn-outline">Explore More Destinations</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Navigation Layout (Shown for Upcoming/In_Progress trips) -->
+          <div id="activeNavigationPanel">
+            <!-- Progress & GPS Status Header Card -->
+            <div class="planner-card dashboard-active-card">
+              <div class="active-trip-meta-bar">
+                <div>
+                  <h2 id="activeRouteHeading" class="active-trip-heading">Trip Overview</h2>
+                  <p id="activeTripMetrics" class="field-hint"></p>
+                </div>
+                <div class="progress-bar-wrap" aria-label="Trip Progress">
+                  <div id="activeProgressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <!-- Turn-by-Turn Navigation Guidance Banner -->
+              <div id="nextManeuverBanner" class="nav-maneuver-banner" hidden>
+                <div class="nav-maneuver-main">
+                  <span id="nextManeuverIcon" class="nav-maneuver-icon" aria-hidden="true">&#8593;</span>
+                  <div>
+                    <span id="nextManeuverType" class="nav-maneuver-type">NEXT MANEUVER</span>
+                    <h3 id="nextManeuverText" class="nav-maneuver-text">Calculating turn-by-turn guidance...</h3>
+                    <p id="navRemainingSummary" class="nav-maneuver-sub">--</p>
+                  </div>
+                </div>
+                <strong id="nextManeuverDistance" class="nav-maneuver-dist">--</strong>
+              </div>
+
+              <!-- Live GPS Bar -->
+              <div class="planner-actions" style="align-items: center; margin-bottom: 8px;">
+                <span id="gpsStatusBadge" class="gps-status-pill">Requesting GPS location...</span>
+                <button type="button" id="retryGpsBtn" class="btn btn-outline btn-sm">
+                  Retry GPS Permission
+                </button>
+                <button type="button" id="toggleFollowBtn" class="btn btn-outline btn-sm" aria-pressed="true">
+                  Follow Me: ON
+                </button>
+                <button type="button" id="recenterMapBtn" class="btn btn-outline btn-sm">
+                  Recenter on Me
+                </button>
+              </div>
+              <p id="gpsPermissionHelp" class="field-hint" style="margin-bottom: 10px;" hidden></p>
+              <div id="rerouteStatusBanner" class="prototype-notice" style="margin-bottom: 12px;" hidden></div>
+
+              <!-- Navigation Mode & Route Preference Controls -->
+              <div class="admin-coord-grid" style="margin-bottom: 14px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="navTravelModeSelect" class="form-label">Navigation Mode</label>
+                  <select id="navTravelModeSelect" class="form-input">
+                    <option value="DRIVE" selected>Driving Navigation</option>
+                    <option value="WALK">Walking Navigation</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="navPreferenceSelect" class="form-label">Route Priority</label>
+                  <select id="navPreferenceSelect" class="form-input">
+                    <option value="fastest" selected>Fastest Route</option>
+                    <option value="shortest">Shortest Distance</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Next Destination Highlight -->
+              <div id="nextStopCard" class="next-stop-box" hidden>
+                <div>
+                  <span class="step-badge">Next Destination</span>
+                  <h3 id="nextStopTitle" class="next-stop-title">--</h3>
+                  <p id="nextStopAddress" class="next-stop-address">--</p>
+                  <p id="nextStopDistanceInfo" class="field-hint"></p>
+                </div>
+                <div class="next-stop-actions">
+                  <button type="button" id="markNextArrivedBtn" class="btn btn-primary btn-sm">
+                    Mark Arrived
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ready to Complete Highlight (Shown once all stops are Arrived) -->
+              <div id="allStopsArrivedCard" class="next-stop-box" hidden>
+                <div>
+                  <span class="step-badge">All Destinations Completed</span>
+                  <h3 class="next-stop-title">All stops marked Arrived</h3>
+                  <p class="field-hint">
+                    Every destination in this trip has been reached. Click Complete Trip to finish and rate your TripFlow journey.
+                  </p>
+                </div>
+                <div class="next-stop-actions">
+                  <button type="button" id="topCompleteTripBtn" class="btn btn-primary btn-sm">
+                    Complete Trip
+                  </button>
+                </div>
+              </div>
+
+              <!-- Interactive Google Navigation Map -->
+              <div id="activeMapSection" class="trip-map-section">
+                <div class="trip-map-header">
+                  <h3 class="route-order-heading">Live Google Maps Navigation</h3>
+                  <span id="activeMapStatusTag" class="map-status-tag">Loading Map</span>
+                </div>
+                <p id="activeMapNote" class="field-hint" style="margin-bottom: 8px;" hidden></p>
+                <div id="activeTripMapCanvas" class="active-trip-map-canvas" hidden></div>
+                <div id="activeTripMapFallback" class="trip-map-fallback" role="status" aria-live="polite">
+                  Loading interactive Google Map...
+                </div>
+              </div>
+            </div>
+
+            <!-- Turn-by-Turn Google Routes Instructions Card -->
+            <div class="planner-card" id="navInstructionsCard">
+              <div class="planner-card-header planner-header-row">
+                <div>
+                  <h2 class="planner-card-title">Turn-by-Turn Navigation Instructions</h2>
+                  <p id="navInstructionsNote" class="field-hint">
+                    Directions steps returned from Google Routes API v2.
+                  </p>
+                </div>
+                <span id="navStepsCountBadge" class="count-badge">0 steps</span>
+              </div>
+              <ol id="navInstructionsList" class="nav-steps-list">
+                <li class="field-hint">Loading turn-by-turn directions...</li>
+              </ol>
+            </div>
+
+            <!-- Ordered Destination Stops + Complete Trip Card -->
+            <div class="planner-card">
+              <div class="planner-card-header planner-header-row">
+                <div>
+                  <h2 class="planner-card-title">Ordered Destinations &amp; Arrival Progress</h2>
+                  <p class="field-hint">
+                    Stops automatically confirm when GPS proximity is accurate (&le; 150 m), or click Mark Arrived manually.
+                  </p>
+                </div>
+                <span id="activeStopsRemainingBadge" class="count-badge">0 remaining</span>
+              </div>
+
+              <ul id="activeStopsList" class="active-stops-list"></ul>
+
+              <div class="planner-actions" style="margin-top: 18px;">
+                <button type="button" id="completeTripBtn" class="btn btn-primary" disabled>
+                  Complete Trip
+                </button>
+                <a href="dashboard.html" class="btn btn-outline">Save &amp; Return Later</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-layout">
+      <div class="footer-brand-block">
+        <a href="index.html" class="footer-brand-link">
+          <img src="assets/images/tripflow-logo.svg" alt="TripFlow Logo" class="footer-logo-img">
+          <span class="footer-logo-text">TripFlow</span>
+        </a>
+        <p class="footer-tagline">
+          Smart Distance-Based Multi-Location Trip Planning System
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Footer Navigation">
+        <a href="index.html">Home</a>
+        <a href="explore.html">Explore</a>
+        <a href="planner.html">Trip Planner</a>
+        <a href="dashboard.html">My Trips</a>
+        <a href="login.html">Login</a>
+        <a href="register.html">Register</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p class="footer-note">&copy; TripFlow</p>
+    </div>
+  </footer>
+
+  <script src="js/active-trip.js"></script>
+</body>
+</html>
