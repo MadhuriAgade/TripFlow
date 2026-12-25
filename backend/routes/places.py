@@ -14,19 +14,58 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 # Maps known Place_Name values (lowercased) to existing frontend slugs & local images
 KNOWN_PLACE_METADATA = {
-    "kasba ganpati": {"slug": "kasba-ganpati"},
-    "tambdi jogeshwari ganpati": {"slug": "tambdi-jogeshwari-ganpati"},
-    "guruji talim ganpati": {"slug": "guruji-talim-ganpati"},
-    "tulshibaug ganpati": {"slug": "tulshibaug-ganpati"},
-    "kesariwada ganpati": {"slug": "kesariwada-ganpati"},
-    "shrimant dagdusheth halwai ganpati": {"slug": "dagdusheth-ganpati"},
-    "shaniwar wada": {"slug": "shaniwar-wada"},
-    "aga khan palace": {"slug": "aga-khan-palace"},
-    "sinhagad fort": {"slug": "sinhagad-fort"},
-    "saras baug": {"slug": "saras-baug"},
-    "parvati hill": {"slug": "parvati-hill"},
-    "chaturshringi temple": {"slug": "chaturshringi-temple"},
-    "pataleshwar cave temple": {"slug": "pataleshwar-cave-temple"},
+    "kasba ganpati": {
+        "slug": "kasba-ganpati",
+        "image": "assets/images/destinations/kasba-ganpati.jpg",
+    },
+    "tambdi jogeshwari ganpati": {
+        "slug": "tambdi-jogeshwari-ganpati",
+        "image": "assets/images/destinations/tambdi-jogeshwari-ganpati.jpg",
+    },
+    "guruji talim ganpati": {
+        "slug": "guruji-talim-ganpati",
+        "image": "assets/images/destinations/guruji-talim-ganpati.jpg",
+    },
+    "tulshibaug ganpati": {
+        "slug": "tulshibaug-ganpati",
+        "image": "assets/images/destinations/tulshibaug-ganpati.jpg",
+    },
+    "kesariwada ganpati": {
+        "slug": "kesariwada-ganpati",
+        "image": "assets/images/destinations/kesariwada-ganpati.jpg",
+    },
+    "shrimant dagdusheth halwai ganpati": {
+        "slug": "dagdusheth-ganpati",
+        "image": "assets/images/destinations/dagdusheth-ganpati.jpg",
+    },
+    "shaniwar wada": {
+        "slug": "shaniwar-wada",
+        "image": "assets/images/destinations/shaniwar-wada.jpg",
+    },
+    "aga khan palace": {
+        "slug": "aga-khan-palace",
+        "image": "assets/images/destinations/aga-khan-palace.jpg",
+    },
+    "sinhagad fort": {
+        "slug": "sinhagad-fort",
+        "image": "assets/images/destinations/sinhagad-fort.jpg",
+    },
+    "saras baug": {
+        "slug": "saras-baug",
+        "image": "assets/images/destinations/saras-baug.jpg",
+    },
+    "parvati hill": {
+        "slug": "parvati-hill",
+        "image": "assets/images/destinations/parvati-hill.jpg",
+    },
+    "chaturshringi temple": {
+        "slug": "chaturshringi-temple",
+        "image": "assets/images/destinations/chaturshringi-temple.jpg",
+    },
+    "pataleshwar cave temple": {
+        "slug": "pataleshwar-cave-temple",
+        "image": "assets/images/destinations/pataleshwar-cave-temple.jpg",
+    },
     "shirdi": {
         "slug": "shirdi-temple",
         "image": "assets/images/shirdi-temple.jpg",
@@ -35,7 +74,10 @@ KNOWN_PLACE_METADATA = {
         "slug": "shirdi-temple",
         "image": "assets/images/shirdi-temple.jpg",
     },
-    "trimbakeshwar temple": {"slug": "trimbakeshwar-temple"},
+    "trimbakeshwar temple": {
+        "slug": "trimbakeshwar-temple",
+        "image": "assets/images/destinations/trimbakeshwar-temple.jpg",
+    },
     "ajanta caves": {
         "slug": "ajanta-caves",
         "image": "assets/images/ajanta-caves.jpg",
@@ -48,24 +90,54 @@ KNOWN_PLACE_METADATA = {
         "slug": "mahabaleshwar",
         "image": "assets/images/mahabaleshwar.jpg",
     },
-    "lonavala": {"slug": "lonavala"},
+    "lonavala": {
+        "slug": "lonavala",
+        "image": "assets/images/destinations/lonavala.jpg",
+    },
     "raigad fort": {
         "slug": "raigad-fort",
         "image": "assets/images/hero-raigad-fort.jpg",
     },
-    "pandharpur vitthal temple": {"slug": "pandharpur-temple"},
+    "pandharpur vitthal temple": {
+        "slug": "pandharpur-temple",
+        "image": "assets/images/destinations/pandharpur-temple.jpg",
+    },
     "gateway of india": {
         "slug": "gateway-of-india",
         "image": "assets/images/gateway-of-india.jpg",
     },
-    "bhimashankar temple": {"slug": "bhimashankar-temple"},
-    "siddhivinayak temple": {"slug": "siddhivinayak-temple"},
-    "taj mahal": {"slug": "taj-mahal"},
-    "golden temple": {"slug": "golden-temple"},
-    "kashi vishwanath temple": {"slug": "kashi-vishwanath-temple"},
-    "hawa mahal": {"slug": "hawa-mahal"},
-    "tirupati balaji temple": {"slug": "tirupati-balaji-temple"},
-    "mysore palace": {"slug": "mysore-palace"},
+    "bhimashankar temple": {
+        "slug": "bhimashankar-temple",
+        "image": "assets/images/destinations/bhimashankar-temple.jpg",
+    },
+    "siddhivinayak temple": {
+        "slug": "siddhivinayak-temple",
+        "image": "assets/images/destinations/siddhivinayak-temple.jpg",
+    },
+    "taj mahal": {
+        "slug": "taj-mahal",
+        "image": "assets/images/destinations/taj-mahal.jpg",
+    },
+    "golden temple": {
+        "slug": "golden-temple",
+        "image": "assets/images/destinations/golden-temple.jpg",
+    },
+    "kashi vishwanath temple": {
+        "slug": "kashi-vishwanath-temple",
+        "image": "assets/images/destinations/kashi-vishwanath-temple.jpg",
+    },
+    "hawa mahal": {
+        "slug": "hawa-mahal",
+        "image": "assets/images/destinations/hawa-mahal.jpg",
+    },
+    "tirupati balaji temple": {
+        "slug": "tirupati-balaji-temple",
+        "image": "assets/images/destinations/tirupati-balaji-temple.jpg",
+    },
+    "mysore palace": {
+        "slug": "mysore-palace",
+        "image": "assets/images/destinations/mysore-palace.jpg",
+    },
 }
 
 
@@ -80,11 +152,19 @@ def _default_image_for_type(place_type: str) -> str:
     return "assets/images/tourist-destinations.svg"
 
 
-def _resolve_verified_image(meta_image: str | None, place_type: str) -> str:
+def _resolve_verified_image(meta_image: str | None, slug: str, place_type: str) -> str:
+    candidates = []
     if meta_image:
-        normalized = str(meta_image).replace("\\", "/").lstrip("/")
-        candidate = FRONTEND_DIR / normalized
-        if candidate.is_file():
+        candidates.append(str(meta_image).replace("\\", "/").lstrip("/"))
+    candidates.extend(
+        [
+            f"assets/images/destinations/{slug}.jpg",
+            f"assets/images/destinations/{slug}.png",
+            f"assets/images/{slug}.jpg",
+        ]
+    )
+    for normalized in candidates:
+        if (FRONTEND_DIR / normalized).is_file():
             return normalized
     return _default_image_for_type(place_type)
 
@@ -95,7 +175,7 @@ def _enrich_place_row(row: dict) -> dict:
     meta = KNOWN_PLACE_METADATA.get(place_name.lower(), {})
 
     slug = meta.get("slug") or _slugify_place_name(place_name)
-    image = _resolve_verified_image(meta.get("image"), place_type)
+    image = _resolve_verified_image(meta.get("image"), slug, place_type)
 
     lat_val = row.get("Latitude")
     lng_val = row.get("Longitude")

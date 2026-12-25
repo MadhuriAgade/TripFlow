@@ -12,6 +12,8 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request, status
 
+from backend.db import get_db_connection
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=PROJECT_ROOT / ".env", interpolate=False)
 
@@ -154,11 +156,73 @@ def require_user(session: dict = Depends(get_current_session)) -> dict:
     return session
 
 
+def get_admin_env_credentials() -> tuple[str, str]:
+    """Return configured bootstrap (ADMIN_PHONE, ADMIN_PASSWORD_HASH) if valid, else ('', '')."""
+    admin_phone = (os.getenv("ADMIN_PHONE") or "").strip()
+    admin_hash = (os.getenv("ADMIN_PASSWORD_HASH") or "").strip()
+    if (
+        not admin_phone
+        or not admin_hash
+        or admin_phone.startswith("replace_with_")
+        or admin_hash.startswith("replace_with_")
+        or not admin_hash.startswith("$argon2")
+    ):
+        return "", ""
+    return admin_phone, admin_hash
+
+
 def require_admin(session: dict = Depends(get_current_session)) -> dict:
-    """Allow access only to authenticated administrators."""
+    """Verify administrator session signature, expiry, role claim, and server-side identity."""
     if session.get("role") != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Administrator access required.",
+        )
+
+    auth_source = session.get("auth_source")
+    user_id = session.get("user_id")
+
+    if auth_source == "db" or (isinstance(user_id, int) and not isinstance(user_id, bool) and user_id > 0):
+        conn = None
+        cursor = None
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT User_ID, Role FROM `USER` WHERE User_ID = %s",
+                (user_id,),
+            )
+            row = cursor.fetchone()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Unable to verify administrator identity right now.",
+            ) from exc
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if conn is not None:
+                conn.close()
+
+        if not row or str(row.get("Role") or "") != "Admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administrator role verification failed.",
+            )
+        return session
+
+    # Bootstrap administrator configured in server .env
+    admin_phone, admin_hash = get_admin_env_credentials()
+    session_phone = str(session.get("phone") or "").strip()
+    if (
+        not admin_phone
+        or not admin_hash
+        or session.get("sub") != "admin"
+        or not session_phone
+        or not hmac.compare_digest(session_phone, admin_phone)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator identity could not be verified on the server.",
         )
     return session

@@ -12,6 +12,7 @@ from backend.security import (
     SESSION_COOKIE_NAME,
     SESSION_DURATION_SECONDS,
     create_session_token,
+    get_admin_env_credentials,
     get_optional_session,
     hash_password,
     is_secure_cookie,
@@ -106,7 +107,7 @@ def register_user(payload: RegisterRequest, response: Response):
 
         password_hash = hash_password(password)
         cursor.execute(
-            "INSERT INTO `USER` (Name, Phone_Number, Password_Hash) VALUES (%s, %s, %s)",
+            "INSERT INTO `USER` (Name, Phone_Number, Password_Hash, Role) VALUES (%s, %s, %s, 'User')",
             (name, phone, password_hash),
         )
         conn.commit()
@@ -173,36 +174,19 @@ def login(payload: LoginRequest, request: Request, response: Response):
             detail="Password must be 128 characters or fewer.",
         )
 
-    # Admin login via .env credentials (never exposed to frontend)
-    if payload.account_type == "admin":
-        admin_phone = os.getenv("ADMIN_PHONE", "").strip()
-        admin_hash = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
-
-        if (
-            not admin_phone
-            or not admin_hash
-            or admin_phone.startswith("replace_with_")
-            or admin_hash.startswith("replace_with_")
-            or not admin_hash.startswith("$argon2")
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Admin account is not configured on the server.",
-            )
-
-        phone_matches = hmac.compare_digest(phone, admin_phone)
-        password_matches = verify_password(password, admin_hash)
-
-        if not (phone_matches and password_matches):
+    # Check bootstrap administrator credentials.
+    admin_phone, admin_hash = get_admin_env_credentials()
+    if admin_phone and admin_hash and hmac.compare_digest(phone, admin_phone):
+        if not verify_password(password, admin_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid admin phone number or password.",
+                detail="Invalid phone number or password.",
             )
-
         try:
             token = create_session_token(
                 {
                     "role": "admin",
+                    "auth_source": "env",
                     "sub": "admin",
                     "name": "Administrator",
                     "phone": admin_phone,
@@ -218,56 +202,29 @@ def login(payload: LoginRequest, request: Request, response: Response):
         return {
             "message": "Admin login successful.",
             "role": "admin",
-            "name": "Administrator",
-            "redirect_url": "admin.html",
-        }
-# Automatically detect Admin credentials even if User login is selected.
-    admin_phone = os.getenv("ADMIN_PHONE", "").strip()
-    admin_hash = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
-
-    if (
-        admin_phone
-        and admin_hash.startswith("$argon2")
-        and not admin_phone.startswith("replace_with_")
-        and not admin_hash.startswith("replace_with_")
-        and hmac.compare_digest(phone, admin_phone)
-        and verify_password(password, admin_hash)
-    ):
-        try:
-            token = create_session_token(
-                {
-                    "role": "admin",
-                    "sub": "admin",
-                    "name": "Administrator",
-                    "phone": admin_phone,
-                }
-            )
-        except RuntimeError:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Server session configuration error.",
-            )
-
-        _set_session_cookie(response, request, token)
-        return {
-            "message": "Admin login successful.",
-            "role": "admin",
+            "auth_source": "env",
             "name": "Administrator",
             "redirect_url": "admin.html",
         }
 
-    # Standard User login via MySQL USER table
+    # Check MySQL USER table.
     conn = None
     cursor = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
-            "SELECT User_ID, Name, Phone_Number, Password_Hash FROM `USER` WHERE Phone_Number = %s",
+            "SELECT User_ID, Name, Phone_Number, Password_Hash, Role "
+            "FROM `USER` WHERE Phone_Number = %s",
             (phone,),
         )
         user = cursor.fetchone()
     except RuntimeError as exc:
+        if payload.account_type == "admin" and not (admin_phone and admin_hash):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Admin account is not configured on the server.",
+            ) from exc
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database configuration is not set up yet.",
@@ -289,10 +246,22 @@ def login(payload: LoginRequest, request: Request, response: Response):
             detail="Invalid phone number or password.",
         )
 
+    db_role = str(user.get("Role") or "User").strip()
+    if payload.account_type == "admin" and db_role != "Admin":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid phone number or password.",
+        )
+
+    is_admin_user = db_role == "Admin"
+    session_role = "admin" if is_admin_user else "user"
+    target_redirect = "admin.html" if is_admin_user else "dashboard.html"
+
     try:
         token = create_session_token(
             {
-                "role": "user",
+                "role": session_role,
+                "auth_source": "db",
                 "sub": str(user["User_ID"]),
                 "user_id": user["User_ID"],
                 "name": user["Name"],
@@ -307,12 +276,14 @@ def login(payload: LoginRequest, request: Request, response: Response):
 
     _set_session_cookie(response, request, token)
     return {
-        "message": "Login successful.",
-        "role": "user",
+        "message": "Admin login successful." if is_admin_user else "Login successful.",
+        "role": session_role,
+        "auth_source": "db",
         "user_id": user["User_ID"],
         "name": user["Name"],
-        "redirect_url": "planner.html",
+        "redirect_url": target_redirect,
     }
+
 
 
 @router.post("/logout")
@@ -340,6 +311,8 @@ def get_current_auth_status(request: Request, response: Response):
     return {
         "authenticated": True,
         "role": session.get("role"),
+        "is_admin": session.get("role") == "admin",
+        "auth_source": session.get("auth_source"),
         "user_id": session.get("user_id"),
         "name": session.get("name"),
         "phone": session.get("phone"),
